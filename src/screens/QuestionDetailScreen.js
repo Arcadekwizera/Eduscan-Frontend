@@ -34,12 +34,12 @@ const QuestionDetailScreen = ({ route, navigation }) => {
   ]);
 
   const handleVote = (answerId, isUpvote) => {
-    console.log(`${isUpvote ? 'Upvote' : 'Downvote'} answer ${answerId}`);
+    console.log(`${isUpvote ? 'upvote' : 'downvote'} ${answerId}`);
   };
 
   const handleSubmitAnswer = () => {
     if (!newAnswer.trim()) return;
-    console.log('Submitting answer:', newAnswer);
+    console.log('submitting answer');
     setNewAnswer('');
   };
 
@@ -144,7 +144,7 @@ const QuestionDetailScreen = ({ route, navigation }) => {
           <Text style={styles.sectionTitle}>Add Your Answer</Text>
           <TextInput
             style={styles.answerInput}
-            placeholder="Share your knowledge and help others..."
+            placeholder="Write your answer..."
             placeholderTextColor="#9CA3AF"
             value={newAnswer}
             onChangeText={setNewAnswer}

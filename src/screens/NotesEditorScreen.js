@@ -22,12 +22,12 @@ const NotesEditorScreen = ({ navigation }) => {
 
   const handleConfirm = async () => {
     if (!title.trim()) {
-      Alert.alert('Error', 'Please enter a title for your note.');
+      Alert.alert('Error', 'Need a title');
       return;
     }
 
     if (!content.trim()) {
-      Alert.alert('Error', 'Please enter some content for your note.');
+      Alert.alert('Error', 'Add some content first');
       return;
     }
 
@@ -38,8 +38,8 @@ const NotesEditorScreen = ({ navigation }) => {
       });
       
       Alert.alert(
-        'Success', 
-        'Note saved successfully!',
+        'Saved', 
+        'Note saved!',
         [
           {
             text: 'OK',
@@ -48,10 +48,10 @@ const NotesEditorScreen = ({ navigation }) => {
         ]
       );
     } catch (error) {
-      console.error('Failed to save note', error);
+      console.error('save note error:', error);
       Alert.alert(
         'Error', 
-        'Failed to save note. Please try again.',
+        'Couldn\'t save. Try again?',
         [{ text: 'OK' }]
       );
     }
@@ -77,7 +77,7 @@ const NotesEditorScreen = ({ navigation }) => {
           <Text style={styles.label}>Title</Text>
           <TextInput
             style={styles.titleInput}
-            placeholder="Chapter 3 Summary"
+            placeholder="Note title"
             placeholderTextColor="#9CA3AF"
             value={title}
             onChangeText={setTitle}
@@ -89,7 +89,7 @@ const NotesEditorScreen = ({ navigation }) => {
           <Text style={styles.label}>Content</Text>
           <TextInput
             style={styles.contentInput}
-            placeholder="Jot down your thoughts, ideas, and lecture notes here..."
+            placeholder="Write your notes here..."
             placeholderTextColor="#9CA3AF"
             multiline
             textAlignVertical="top"

@@ -10,7 +10,6 @@ import {
   KeyboardAvoidingView, 
   Platform, 
   Keyboard, 
-  TouchableWithoutFeedback,
   Alert,
   Image,
   Modal,
@@ -21,11 +20,11 @@ import { normalizeFont, scale, verticalScale } from '../utils/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Speech from 'expo-speech';
+import { api } from '../services/api';
 
 const AITutorScreen = ({ navigation }) => {
   const [messages, setMessages] = useState([
-    { id: '1', text: 'Ask me any question about your content!', from: 'bot' },
-    { id: '2', text: 'Hello', from: 'user' }
+    { id: '1', text: 'Hey! What do you need help with?', from: 'bot' }
   ]);
   const [text, setText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -35,13 +34,15 @@ const AITutorScreen = ({ navigation }) => {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!text.trim()) return;
-    const newMsg = { id: Date.now().toString(), text: text.trim(), from: 'user' };
+    const userMessage = text.trim();
+    const newMsg = { id: Date.now().toString(), text: userMessage, from: 'user' };
     setMessages((m) => [...m, newMsg]);
     setText('');
-    simulateAIResponse();
     setTimeout(() => scrollToBottom(), 100);
+    
+    await getAIResponse(userMessage);
   };
 
   const scrollToBottom = () => {
@@ -89,7 +90,7 @@ const AITutorScreen = ({ navigation }) => {
   const requestCameraPermission = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission Required', 'Camera permission is needed to take photos.');
+      Alert.alert('Need Camera Access', 'We need camera permission to take photos');
       return false;
     }
     return true;
@@ -112,35 +113,36 @@ const AITutorScreen = ({ navigation }) => {
         setShowImagePreview(true);
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to take photo. Please try again.');
+      Alert.alert('Oops', 'Couldn\'t take photo. Try again?');
     }
   };
 
-  const handleImageSend = () => {
+  const handleImageSend = async () => {
     if (selectedImage) {
+      const messageText = text.trim() || 'What\'s in this image?';
       const imageMessage = {
         id: Date.now().toString(),
-        text: text.trim() || 'Image shared',
+        text: messageText,
         from: 'user',
         image: selectedImage.uri,
         type: 'image'
       };
       setMessages((m) => [...m, imageMessage]);
+      const imageUri = selectedImage.uri;
       setSelectedImage(null);
       setShowImagePreview(false);
       setText('');
-      simulateAIResponse();
+      
+      await getAIResponse(messageText, imageUri);
     }
   };
 
   const simulateVoiceRecognition = () => {
     setIsListening(true);
-    // Simulate voice recognition delay
     setTimeout(() => {
       const mockVoiceText = "Can you explain this math problem?";
       setText(mockVoiceText);
       setIsListening(false);
-      // Auto-focus the text input
       setTimeout(() => {
         textInputRef.current?.focus();
       }, 100);
@@ -155,103 +157,114 @@ const AITutorScreen = ({ navigation }) => {
     });
   };
 
-  const simulateAIResponse = () => {
+  const getAIResponse = async (message, imageUri = null) => {
     setIsTyping(true);
     
-    setTimeout(() => {
-      const responses = [
-        "I'd be happy to help you with that! Let me analyze your question and provide a detailed explanation.",
-        "That's a great question! Here's what I understand and how I can help you solve it.",
-        "I can see you're working on this problem. Let me break it down step by step for you.",
-        "Interesting question! Let me provide you with a comprehensive answer that should help clarify this concept.",
-        "I understand what you're asking. Here's my explanation with examples to make it clearer."
-      ];
-      const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+    try {
+      const response = await api.chat(message, imageUri);
+      
+      const botResponse = response.response || response.message || response.text || response;
       const botMessage = { 
         id: Date.now().toString(), 
-        text: randomResponse, 
+        text: typeof botResponse === 'string' ? botResponse : JSON.stringify(botResponse), 
         from: 'bot' 
       };
       setMessages((m) => [...m, botMessage]);
-      setIsTyping(false);
       setTimeout(() => scrollToBottom(), 100);
-    }, 1500);
+    } catch (error) {
+      console.error('chat error:', error);
+      const errorMessage = { 
+        id: Date.now().toString(), 
+        text: 'Hmm, something went wrong. Try again?', 
+        from: 'bot' 
+      };
+      setMessages((m) => [...m, errorMessage]);
+      Alert.alert(
+        'Error',
+        error.message || 'Couldn\'t get response. Check your connection.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsTyping(false);
+    }
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }} keyboardVerticalOffset={0}>
-        <TouchableWithoutFeedback onPress={() => { Keyboard.dismiss(); }}>
-          <View style={{ flex: 1 }}>
-            <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={24} color="#111827" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>AI Tutor</Text>
-        <View style={{ width: 40 }} />
-      </View>
+        <View style={{ flex: 1 }}>
+          <View style={styles.header}>
+            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+              <Ionicons name="chevron-back" size={24} color="#111827" />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>AI Tutor</Text>
+            <View style={{ width: 40 }} />
+          </View>
 
-            <FlatList
-              ref={listRef}
-              data={messages}
-              renderItem={renderItem}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.messagesList}
-              inverted={false}
-            />
+          <FlatList
+            ref={listRef}
+            data={messages}
+            renderItem={renderItem}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.messagesList}
+            style={{ flex: 1 }}
+            inverted={false}
+            showsVerticalScrollIndicator={true}
+            keyboardShouldPersistTaps="handled"
+            onContentSizeChange={() => {
+              setTimeout(() => scrollToBottom(), 100);
+            }}
+          />
 
-            {/* Typing Indicator */}
-            {isTyping && (
-              <View style={styles.typingIndicatorContainer}>
-                <View style={styles.typingIndicator}>
-                  <Text style={styles.typingDots}>...</Text>
-                </View>
+          {isTyping && (
+            <View style={styles.typingIndicatorContainer}>
+              <View style={styles.typingIndicator}>
+                <Text style={styles.typingDots}>...</Text>
               </View>
-            )}
+            </View>
+          )}
 
-            <View style={styles.inputRow}>
-              <View style={styles.inputWrap}>
-                <TextInput
-                  ref={textInputRef}
-                  placeholder="Ask anything..."
-                  value={text}
-                  onChangeText={setText}
-                  onFocus={scrollToBottom}
-                  style={styles.textInput}
-                  multiline
-                  maxLength={500}
-                />
-                <TouchableOpacity 
-                  style={styles.iconButton}
-                  onPress={handleCameraPress}
-                >
-                  <Ionicons name="camera" size={18} color="#6B7280" />
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={[styles.iconButton, isListening && styles.listeningButton]}
-                  onPress={simulateVoiceRecognition}
-                  disabled={isListening}
-                >
-                  <Ionicons 
-                    name="mic" 
-                    size={18} 
-                    color={isListening ? "#22C55E" : "#6B7280"} 
-                  />
-                </TouchableOpacity>
-              </View>
+          <View style={styles.inputRow}>
+            <View style={styles.inputWrap}>
+              <TextInput
+                ref={textInputRef}
+                placeholder="Type a message..."
+                value={text}
+                onChangeText={setText}
+                onFocus={scrollToBottom}
+                style={styles.textInput}
+                multiline
+                maxLength={500}
+              />
               <TouchableOpacity 
-                style={[styles.sendButton, !text.trim() && styles.sendButtonDisabled]} 
-                onPress={handleSend}
-                disabled={!text.trim()}
+                style={styles.iconButton}
+                onPress={handleCameraPress}
               >
-                <Ionicons name="send" size={20} color="#fff" />
+                <Ionicons name="camera" size={18} color="#6B7280" />
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.iconButton, isListening && styles.listeningButton]}
+                onPress={simulateVoiceRecognition}
+                disabled={isListening}
+              >
+                <Ionicons 
+                  name="mic" 
+                  size={18} 
+                  color={isListening ? "#22C55E" : "#6B7280"} 
+                />
               </TouchableOpacity>
             </View>
+            <TouchableOpacity 
+              style={[styles.sendButton, !text.trim() && styles.sendButtonDisabled]} 
+              onPress={handleSend}
+              disabled={!text.trim()}
+            >
+              <Ionicons name="send" size={20} color="#fff" />
+            </TouchableOpacity>
           </View>
-        </TouchableWithoutFeedback>
+        </View>
       </KeyboardAvoidingView>
 
-      {/* Image Preview Modal */}
       <Modal
         visible={showImagePreview}
         transparent={true}
@@ -321,10 +334,10 @@ const styles = StyleSheet.create({
     color: '#000000',
   },
   messagesList: { 
-    flex: 1,
     paddingHorizontal: 16, 
     paddingTop: 20, 
     paddingBottom: 100,
+    flexGrow: 1,
   },
   messageRow: { 
     marginVertical: 4,

@@ -1,16 +1,13 @@
 import { Platform } from 'react-native';
 
-// Get the base URL for API requests
 const getBaseURL = () => {
-  // Allow override via environment variable (highest priority)
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL;
   }
   
-  // Default to production backend
-  return 'https://eduscan-backend-btcl.onrender.com';
+  return 'https://eduscan-backend-fl27.onrender.com';
   
-  // Fallback to localhost for local development (uncomment if needed)
+  // local dev (uncomment if needed)
   // if (Platform.OS === 'ios') {
   //   return 'http://localhost:4000';
   // }
@@ -22,9 +19,8 @@ const getBaseURL = () => {
 
 const DEFAULT_BASE_URL = getBaseURL();
 
-// Log the API URL for debugging (only in development)
 if (__DEV__) {
-  console.log('🔗 API Base URL:', DEFAULT_BASE_URL);
+  console.log('API URL:', DEFAULT_BASE_URL);
 }
 
 let authToken = null;
@@ -48,9 +44,8 @@ async function request(path, options = {}) {
     }
     return res.json();
   } catch (error) {
-    // Improve error messages for network failures
     if (error.message === 'Network request failed' || error.message.includes('Network')) {
-      throw new Error(`Cannot connect to backend at ${DEFAULT_BASE_URL}. Make sure the backend server is running.`);
+      throw new Error(`Can't connect to backend. Is it running?`);
     }
     throw error;
   }
@@ -102,6 +97,18 @@ export const api = {
   // Settings
   getSettings: () => request('/settings'),
   updateSettings: (settings) => request('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
+  
+  // AI
+  chat: (message, imageUri = null) => {
+    const body = { message };
+    if (imageUri) {
+      body.imageUri = imageUri;
+    }
+    return request('/api/chat', { method: 'POST', body: JSON.stringify(body) });
+  },
+  ask: (question, context = {}) => {
+    return request('/api/ask', { method: 'POST', body: JSON.stringify({ question, ...context }) });
+  },
 };
 
 

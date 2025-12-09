@@ -1,149 +1,156 @@
-# Eduscan - Frontend & Backend
+# Eduscan
 
-A React Native mobile app with Node.js backend for eduscan.
+React Native mobile app with a Node.js backend.
 
 ## Features
 
-- Mobile-first React Native app
-- JWT-based authentication
-- Notes management
-- Question & Answer system
+- React Native mobile app
+- JWT auth
+- Notes
+- Q&A system
 - User profiles
-- Modern UI with gradients and animations
+- UI with gradients
 
 ## Tech Stack
 
 ### Frontend
 
-- React Native with Expo
+- React Native + Expo
 - React Navigation
-- AsyncStorage for local storage
-- Expo Linear Gradient
+- AsyncStorage
+- Linear Gradient
 
 ### Backend
 
-- Node.js with Express
-- LowDB for data persistence
-- JWT for authentication
-- bcryptjs for password hashing
-- CORS enabled
+- Node.js + Express
+- LowDB
+- JWT auth
+- bcryptjs
+- CORS
 
 ## Quick Start
 
 ### Prerequisites
 
-- Node.js (v16 or higher)
+- Node.js v16+
 - npm or yarn
-- Expo CLI (`npm install -g @expo/cli`)
+- Expo CLI
 
 ### Development Setup
 
-#### Option 1: Automated Setup (Recommended)
+#### Quick Setup
 
 ```bash
-# On macOS/Linux
+# macOS/Linux
 ./start-dev.sh
 
-# On Windows
+# Windows
 start-dev.bat
 ```
 
-#### Option 2: Manual Setup
+#### Manual Setup
 
-1. **Install frontend dependencies:**
+1. Install dependencies:
 
    ```bash
    npm install
    ```
 
-2. **Start the frontend:**
+2. Start the app:
 
    ```bash
    npm start
    ```
 
-   The app will automatically connect to the production backend at `https://eduscan-backend-btcl.onrender.com`.
+   Connects to backend at `https://eduscan-backend-fl27.onrender.com`
 
-## Default Login Credentials
+## Test Login
 
-- **Email:** demo@example.com
-- **Password:** password123
+- Email: demo@example.com
+- Password: password123
 
 ## API Endpoints
 
-All endpoints are available at the production backend: `https://eduscan-backend-btcl.onrender.com`
+Backend: `https://eduscan-backend-fl27.onrender.com`
 
-### Authentication
+### Auth
 
-- `POST /auth/login` - User login
+- `POST /auth/login` - Login
 
 ### Notes
 
-- `GET /notes` - Get user's notes (requires auth)
-- `POST /notes` - Create a new note (requires auth)
-- `PUT /notes/:id` - Update a note (requires auth)
-- `DELETE /notes/:id` - Delete a note (requires auth)
+- `GET /notes` - Get notes (auth required)
+- `POST /notes` - Create note (auth required)
+- `PUT /notes/:id` - Update note (auth required)
+- `DELETE /notes/:id` - Delete note (auth required)
 
 ### Questions
 
 - `GET /questions` - Get all questions
-- `GET /questions/:id` - Get a specific question
-- `POST /questions` - Create a new question (requires auth)
-- `POST /questions/:id/answers` - Add an answer to a question (requires auth)
+- `GET /questions/:id` - Get question
+- `POST /questions` - Create question (auth required)
+- `POST /questions/:id/answers` - Add answer (auth required)
 
 ### Profile
 
-- `GET /profile` - Get user profile (requires auth)
-- `PUT /profile` - Update user profile (requires auth)
+- `GET /profile` - Get profile (auth required)
+- `PUT /profile` - Update profile (auth required)
 
 ## Project Structure
 
 ```
-Documents/
-├── Eduscan-Frontend/
-│   ├── src/
-│   │   ├── components/          # Reusable components
-│   │   ├── navigation/          # Navigation configuration
-│   │   ├── screens/            # Screen components
-│   │   ├── services/           # API services
-│   │   └── utils/              # Utility functions
-│   ├── assets/                 # Images and static assets
-│   └── android/               # Android-specific files
-└── Eduscan-Backend/       # Backend repository (deployed separately)
+Eduscan-Frontend/
+├── src/
+│   ├── components/
+│   ├── navigation/
+│   ├── screens/
+│   ├── services/
+│   └── utils/
+├── assets/
+└── android/
 ```
 
-## Development Notes
+## Notes
 
-- The app is configured to use the deployed backend at `https://eduscan-backend-btcl.onrender.com`
-- The frontend connects to the backend via the API service
-- Authentication tokens are stored in AsyncStorage
+- Backend URL: `https://eduscan-backend-fl27.onrender.com`
+- Frontend connects via API service
+- Auth tokens stored in AsyncStorage
 
-## Backend Deployment
+## Backend
 
-The backend is deployed on Render at:
+Deployed on Render: https://eduscan-backend-fl27.onrender.com
 
-- **Production URL:** https://eduscan-backend-btcl.onrender.com
+Frontend uses this by default.
 
-The frontend is configured to use this production backend by default.
+### Auto-Deploy
+
+If Auto-Deploy is enabled on Render, pushing to main/master will trigger a deployment. To check:
+
+1. Go to Render dashboard
+2. Select backend service
+3. Check "Auto-Deploy" in Settings
+4. Make sure it's connected to the right repo/branch
+
+Deployments usually take 2-5 minutes.
 
 ## Environment Variables
 
-The app uses the production backend by default. If you need to override the API URL, create a `.env` file in the `Eduscan-Frontend` directory:
+Uses production backend by default. To override, create `.env`:
 
 ```env
-EXPO_PUBLIC_API_URL=https://eduscan-backend-btcl.onrender.com
+EXPO_PUBLIC_API_URL=https://eduscan-backend-fl27.onrender.com
 ```
 
-**Note:** After changing the `.env` file, restart the Expo server for changes to take effect.
+Restart Expo server after changing `.env`.
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+1. Fork the repo
+2. Create a branch
+3. Make changes
+4. Test
+5. Submit PR
 
 ## License
 
-This project is for educational purposes. Thanks
+Educational purposes only.

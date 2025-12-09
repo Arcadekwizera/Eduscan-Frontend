@@ -76,13 +76,11 @@ const LoginScreen = ({ navigation }) => {
   };
 
   const handleForgotPassword = () => {
-    // Navigate to forgot password screen
-    console.log('Forgot password tapped');
+    console.log('forgot password');
   };
 
   const handleGoogleLogin = () => {
-    // Handle Google login
-    console.log('Google login tapped');
+    console.log('google login');
   };
 
   return (

@@ -19,31 +19,29 @@ const SignUpScreen = ({ navigation }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSignUp = async () => {
-    // Validation
     if (!fullName.trim()) {
-      Alert.alert('Error', 'Please enter your full name.');
+      Alert.alert('Error', 'Enter your name');
       return;
     }
 
     if (!email.trim()) {
-      Alert.alert('Error', 'Please enter your email address.');
+      Alert.alert('Error', 'Enter your email');
       return;
     }
 
-    // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      Alert.alert('Error', 'Please enter a valid email address.');
+      Alert.alert('Error', 'Invalid email');
       return;
     }
 
     if (!password.trim()) {
-      Alert.alert('Error', 'Please enter a password.');
+      Alert.alert('Error', 'Enter a password');
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters long.');
+      Alert.alert('Error', 'Password needs at least 6 characters');
       return;
     }
 
@@ -52,13 +50,12 @@ const SignUpScreen = ({ navigation }) => {
     try {
       const response = await api.register(email.trim(), password.trim(), fullName.trim());
       
-      // Store the token
       setAuthToken(response.token);
       await AsyncStorage.setItem('authToken', response.token);
       
       Alert.alert(
-        'Success',
-        'Account created successfully! Welcome to Brainly Clone.',
+        'Welcome!',
+        'Account created',
         [
           {
             text: 'OK',
@@ -69,15 +66,15 @@ const SignUpScreen = ({ navigation }) => {
     } catch (error) {
       console.error('Sign up failed:', error);
       
-      let errorMessage = 'Failed to create account. Please try again.';
+      let errorMessage = 'Couldn\'t create account. Try again?';
       
       if (error.message) {
         if (error.message.includes('already exists')) {
-          errorMessage = 'An account with this email already exists. Please try logging in instead.';
+          errorMessage = 'Email already in use. Try logging in?';
         } else if (error.message.includes('Invalid email')) {
-          errorMessage = 'Please enter a valid email address.';
+          errorMessage = 'Invalid email';
         } else if (error.message.includes('Password must be')) {
-          errorMessage = 'Password must be at least 6 characters long.';
+          errorMessage = 'Password needs at least 6 characters';
         }
       }
       

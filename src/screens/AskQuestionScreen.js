@@ -49,29 +49,27 @@ const AskQuestionScreen = ({ navigation }) => {
       });
       
       Alert.alert(
-        'Question Submitted!',
-        'Your question has been posted and will be visible to other students.',
+        'Posted!',
+        'Your question is now live',
         [
           {
             text: 'OK',
             onPress: () => {
-              // Reset form
               setQuestion('');
               setSelectedSubject('');
               setSelectedGrade('');
               setAdditionalDetails('');
               setCurrentStep(1);
-              // Navigate back to home
               navigation.navigate('Home');
             }
           }
         ]
       );
     } catch (error) {
-      console.error('Failed to submit question:', error);
+      console.error('submit question error:', error);
       Alert.alert(
         'Error',
-        'Failed to submit question. Please try again.',
+        'Couldn\'t post question. Try again?',
         [{ text: 'OK' }]
       );
     }
@@ -82,7 +80,7 @@ const AskQuestionScreen = ({ navigation }) => {
       <Text style={styles.stepTitle}>What's your question?</Text>
       <TextInput
         style={styles.questionInput}
-        placeholder="Type your question here..."
+        placeholder="What's your question?"
         placeholderTextColor="#9CA3AF"
         value={question}
         onChangeText={setQuestion}
@@ -95,7 +93,7 @@ const AskQuestionScreen = ({ navigation }) => {
       <Text style={styles.detailsLabel}>Additional details (optional)</Text>
       <TextInput
         style={styles.detailsInput}
-        placeholder="Add any additional context or what you've tried so far..."
+        placeholder="Any extra details..."
         placeholderTextColor="#9CA3AF"
         value={additionalDetails}
         onChangeText={setAdditionalDetails}

@@ -24,7 +24,7 @@ const AnswerScreen = ({ navigation, route }) => {
 
   const handleSubmit = async () => {
     if (!answer.trim()) {
-      Alert.alert('Error', 'Please provide an answer');
+      Alert.alert('Error', 'You need to write an answer first');
       return;
     }
 
@@ -35,8 +35,8 @@ const AnswerScreen = ({ navigation, route }) => {
       });
       
       Alert.alert(
-        'Success!',
-        'Your answer has been submitted successfully.',
+        'Done!',
+        'Answer posted',
         [
           {
             text: 'OK',
@@ -45,18 +45,17 @@ const AnswerScreen = ({ navigation, route }) => {
         ]
       );
     } catch (error) {
-      console.error('Failed to submit answer:', error);
+      console.error('submit answer error:', error);
       Alert.alert(
         'Error',
-        'Failed to submit answer. Please try again.',
+        'Couldn\'t post answer. Try again?',
         [{ text: 'OK' }]
       );
     }
   };
 
   const handleFormattingAction = (action) => {
-    // Handle formatting actions
-    console.log('Formatting action:', action);
+    console.log('formatting:', action);
   };
 
   return (

@@ -4,7 +4,7 @@
     "slug": "Eduscan-AI",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/app-icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -14,22 +14,27 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.yourcompany.brainlyclone",
-      "buildNumber": "1",
+      "bundleIdentifier": "com.YesAI.eduscan",
+      "buildNumber": "2",
+      "icon": "./assets/app-icon.png",
       "splash": {
         "image": "./assets/splash-icon.png",
         "resizeMode": "contain",
         "backgroundColor": "#ffffff"
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
+      "package": "com.YesAI.eduscan",
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.yourcompany.brainlyclone",
-      "versionCode": 1,
+      "icon": "./assets/app-icon.png",
       "splash": {
         "image": "./assets/splash-icon.png",
         "resizeMode": "contain",
@@ -40,5 +45,10 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [],
+    "extra": {
+      "eas": {
+        "projectId": "2d14cf7f-2a9b-491c-b15e-2924c960f91b"
+      }
+    }
   }
 }

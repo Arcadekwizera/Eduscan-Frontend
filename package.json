@@ -1,5 +1,5 @@
 {
-  "name": "brainly",
+  "name": "EDUSCAN-AI",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
@@ -32,6 +32,6 @@
   },
   "private": true,
   "devDependencies": {
-    "eas-cli": "^16.20.4"
+    "eas-cli": "^16.28.0"
   }
 }

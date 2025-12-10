@@ -69,9 +69,6 @@ start-dev.bat
 - Email: demo@example.com
 - Password: password123
 
-## API Endpoints
-
-Backend: `https://eduscan-backend-fl27.onrender.com`
 
 ### Auth
 

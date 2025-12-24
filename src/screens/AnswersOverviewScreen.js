@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,139 +6,102 @@ import {
   ScrollView,
   StatusBar,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { api } from '../services/api';
 
-const AnswersOverviewScreen = ({ navigation }) => {
-  const subjects = [
-    {
-      id: 'mathematics',
-      name: 'Mathematics',
-      icon: 'calculator',
-      color: '#3B82F6',
-      answers: 1230,
-    },
-    {
-      id: 'history',
-      name: 'History',
-      icon: 'time',
-      color: '#F97316',
-      answers: 585,
-    },
-    {
-      id: 'english',
-      name: 'English',
-      icon: 'book',
-      color: '#8B5CF6',
-      answers: 1230,
-    },
-    {
-      id: 'biology',
-      name: 'Biology',
-      icon: 'leaf',
-      color: '#10B981',
-      answers: 585,
-    },
-    {
-      id: 'chemistry',
-      name: 'Chemistry',
-      icon: 'flask',
-      color: '#14B8A6',
-      answers: 700,
-    },
-    {
-      id: 'physics',
-      name: 'Physics',
-      icon: 'nuclear',
-      color: '#EF4444',
-      answers: 800,
-    },
-    {
-      id: 'social-studies',
-      name: 'Social Studies',
-      icon: 'people',
-      color: '#8B5CF6',
-      answers: 120,
-    },
-    {
-      id: 'advanced-placement',
-      name: 'Advanced Placement',
-      icon: 'school',
-      color: '#374151',
-      answers: 280,
-    },
-    {
-      id: 'sat',
-      name: 'SAT',
-      icon: 'bulb',
-      color: '#F97316',
-      answers: 320,
-    },
-    {
-      id: 'geography',
-      name: 'Geography',
-      icon: 'globe',
-      color: '#10B981',
-      answers: 570,
-    },
-    {
-      id: 'health',
-      name: 'Health',
-      icon: 'heart',
-      color: '#EC4899',
-      answers: 480,
-    },
-    {
-      id: 'arts',
-      name: 'Arts',
-      icon: 'color-palette',
-      color: '#8B5CF6',
-      answers: 130,
-    },
-    {
-      id: 'business',
-      name: 'Business',
-      icon: 'briefcase',
-      color: '#10B981',
-      answers: 880,
-    },
-    {
-      id: 'computers',
-      name: 'Computers',
-      icon: 'desktop',
-      color: '#3B82F6',
-      answers: 870,
-    },
-    {
-      id: 'french',
-      name: 'French',
-      icon: 'flag',
-      color: '#EF4444',
-      answers: 120,
-    },
-    {
-      id: 'german',
-      name: 'German',
-      icon: 'beer',
-      color: '#14B8A6',
-      answers: 100,
-    },
-    {
-      id: 'spanish',
-      name: 'Spanish',
-      icon: 'chatbubble',
-      color: '#F59E0B',
-      answers: 200,
-    },
-    {
-      id: 'world-languages',
-      name: 'World Languages',
-      icon: 'language',
-      color: '#8B5CF6',
-      answers: 230,
-    },
-  ];
+const AnswersOverviewScreen = ({ navigation, route }) => {
+  const { userId: targetUserId } = route?.params || {};
+  const [subjects, setSubjects] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadSubjects();
+  }, [targetUserId]);
+
+  const loadSubjects = async () => {
+    try {
+      // Try to get questions and calculate answer counts by subject
+      const questions = await api.getQuestions();
+      
+      // Group questions by subject and count answers
+      const subjectMap = {};
+      
+      if (Array.isArray(questions)) {
+        questions.forEach((question) => {
+          // If viewing another user's profile, only count their answers
+          if (targetUserId) {
+            const questionUserId = question.userId || question.user?.id || question.user?._id || question.authorId;
+            if (questionUserId !== targetUserId) {
+              return; // Skip questions not by this user
+            }
+            
+            // Count only answers by the target user
+            if (question.answers && Array.isArray(question.answers)) {
+              const userAnswers = question.answers.filter(answer => {
+                const answerUserId = answer.userId || answer.user?.id || answer.user?._id || answer.authorId;
+                return answerUserId === targetUserId;
+              });
+              
+              const subjectName = question.subject || 'General';
+              if (!subjectMap[subjectName]) {
+                subjectMap[subjectName] = {
+                  name: subjectName,
+                  answers: 0,
+                };
+              }
+              subjectMap[subjectName].answers += userAnswers.length;
+            }
+          } else {
+            // Original behavior: count all answers
+            const subjectName = question.subject || 'General';
+            if (!subjectMap[subjectName]) {
+              subjectMap[subjectName] = {
+                name: subjectName,
+                answers: 0,
+              };
+            }
+            // Count answers for this question
+            if (question.answers && Array.isArray(question.answers)) {
+              subjectMap[subjectName].answers += question.answers.length;
+            }
+          }
+        });
+      }
+      
+      // Map to subject format with icons and colors
+      const subjectIcons = {
+        'Mathematics': { icon: 'calculator', color: '#3B82F6' },
+        'History': { icon: 'time', color: '#F97316' },
+        'English': { icon: 'book', color: '#8B5CF6' },
+        'Biology': { icon: 'leaf', color: '#10B981' },
+        'Chemistry': { icon: 'flask', color: '#14B8A6' },
+        'Physics': { icon: 'nuclear', color: '#EF4444' },
+        'Social Studies': { icon: 'people', color: '#8B5CF6' },
+        'General': { icon: 'help-circle', color: '#6B7280' },
+      };
+      
+      const processedSubjects = Object.keys(subjectMap).map((subjectName, index) => {
+        const iconData = subjectIcons[subjectName] || { icon: 'book', color: '#6B7280' };
+        return {
+          id: subjectName.toLowerCase().replace(/\s+/g, '-'),
+          name: subjectName,
+          icon: iconData.icon,
+          color: iconData.color,
+          answers: subjectMap[subjectName].answers,
+        };
+      });
+      
+      setSubjects(processedSubjects);
+    } catch (error) {
+      console.error('Error loading subjects:', error);
+      setSubjects([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleBack = () => {
     navigation.goBack();
@@ -146,7 +109,6 @@ const AnswersOverviewScreen = ({ navigation }) => {
 
   const handleSubjectPress = (subject) => {
     // Navigate to subject-specific answers
-    console.log('Navigate to subject:', subject.name);
     // navigation.navigate('SubjectAnswers', { subject });
   };
 
@@ -178,9 +140,21 @@ const AnswersOverviewScreen = ({ navigation }) => {
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.grid}>
-          {subjects.map(renderSubjectItem)}
-        </View>
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#6366F1" />
+          </View>
+        ) : subjects.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="help-circle-outline" size={48} color="#9CA3AF" />
+            <Text style={styles.emptyText}>No subjects available</Text>
+            <Text style={styles.emptySubtext}>Subjects will appear here when questions are available</Text>
+          </View>
+        ) : (
+          <View style={styles.grid}>
+            {subjects.map(renderSubjectItem)}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -255,6 +229,30 @@ const styles = StyleSheet.create({
   },
   subjectAnswers: {
     fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
     color: '#6B7280',
     textAlign: 'center',
   },

@@ -10,9 +10,19 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api, getAuthToken } from '../services/api';
 
-const CountrySelectionScreen = ({ navigation }) => {
-  const [selectedCountry, setSelectedCountry] = useState('United States of America');
+const CountrySelectionScreen = ({ navigation, route }) => {
+  const { currentCountry } = route.params || {};
+  // Normalize country name for matching (handle both "United States" and "United States of America")
+  const normalizeCountryName = (name) => {
+    if (name === 'United States of America' || name === 'United States') {
+      return 'United States';
+    }
+    return name;
+  };
+  const [selectedCountry, setSelectedCountry] = useState(normalizeCountryName(currentCountry) || 'United States');
 
   const countries = [
     { id: '1', name: 'United States', domain: 'eduscan.us' },
@@ -71,28 +81,62 @@ const CountrySelectionScreen = ({ navigation }) => {
     navigation.goBack();
   };
 
-  const handleCountrySelect = (country) => {
+  const handleCountrySelect = async (country) => {
+    if (selectedCountry === country.name) {
+      // Already selected, just go back
+      navigation.goBack();
+      return;
+    }
+
     setSelectedCountry(country.name);
-    // In a real app, you would save the selected country and update the app's region
-    console.log('Selected country:', country);
-    // Navigate back or show confirmation
+    
+    // Save to local storage immediately (works for both logged in and not logged in users)
+    try {
+      await AsyncStorage.setItem('selectedCountry', country.name);
+    } catch (error) {
+      console.error('Error saving country to local storage:', error);
+    }
+    
+    // Try to save to backend if user is logged in (but don't block the user)
+    const token = getAuthToken();
+    if (token) {
+      try {
+        const settings = await api.getSettings().catch(() => ({ privacy: {} }));
+        const updatedPrivacy = {
+          ...settings.privacy,
+          country: country.name
+        };
+        
+        await api.updateSettings({
+          privacy: updatedPrivacy
+        });
+      } catch (error) {
+        console.error('Error saving country to backend:', error);
+        // Don't show error - country is already saved locally
+      }
+    }
+    
+    // Navigate back immediately - Settings screen will reload country on focus
     navigation.goBack();
   };
 
-  const renderCountryItem = ({ item }) => (
-    <TouchableOpacity
-      style={styles.countryItem}
-      onPress={() => handleCountrySelect(item)}
-    >
-      <View style={styles.countryInfo}>
-        <Text style={styles.countryName}>{item.name}</Text>
-        <Text style={styles.countryDomain}>{item.domain}</Text>
-      </View>
-      {selectedCountry === item.name && (
-        <Ionicons name="checkmark" size={20} color="#3B82F6" />
-      )}
-    </TouchableOpacity>
-  );
+  const renderCountryItem = ({ item }) => {
+    const isSelected = normalizeCountryName(selectedCountry) === item.name;
+    return (
+      <TouchableOpacity
+        style={styles.countryItem}
+        onPress={() => handleCountrySelect(item)}
+      >
+        <View style={styles.countryInfo}>
+          <Text style={styles.countryName}>{item.name}</Text>
+          <Text style={styles.countryDomain}>{item.domain}</Text>
+        </View>
+        {isSelected && (
+          <Ionicons name="checkmark" size={20} color="#3B82F6" />
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>

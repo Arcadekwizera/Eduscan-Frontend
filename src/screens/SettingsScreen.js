@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, setAuthToken } from '../services/api';
 
@@ -39,13 +40,21 @@ const Section = ({ title, children }) => (
   </View>
 );
 
-const SettingsScreen = ({ navigation }) => {
+const SettingsScreen = ({ navigation, route }) => {
   const [loading, setLoading] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [country, setCountry] = useState('United States of America');
 
   useEffect(() => {
     checkAuthStatus();
   }, []);
+
+  // Reload country when screen comes into focus (e.g., returning from CountrySelection)
+  useFocusEffect(
+    React.useCallback(() => {
+      loadCountry();
+    }, [])
+  );
 
   const checkAuthStatus = async () => {
     try {
@@ -68,6 +77,41 @@ const SettingsScreen = ({ navigation }) => {
     } catch (error) {
       console.error('Auth check error:', error);
       setIsLoggedIn(false);
+    }
+  };
+
+  const loadCountry = async () => {
+    // First try to load from local storage (works for both logged in and not logged in)
+    try {
+      const localCountry = await AsyncStorage.getItem('selectedCountry');
+      if (localCountry) {
+        const countryName = localCountry === 'United States' 
+          ? 'United States of America' 
+          : localCountry;
+        setCountry(countryName);
+      }
+    } catch (error) {
+      console.error('Error loading country from local storage:', error);
+    }
+    
+    // If logged in, also try to load from backend and sync
+    try {
+      const token = await AsyncStorage.getItem('authToken');
+      if (token) {
+        const settings = await api.getSettings();
+        if (settings && settings.privacy && settings.privacy.country) {
+          // Display "United States of America" for "United States" for consistency
+          const countryName = settings.privacy.country === 'United States' 
+            ? 'United States of America' 
+            : settings.privacy.country;
+          setCountry(countryName);
+          // Sync to local storage
+          await AsyncStorage.setItem('selectedCountry', settings.privacy.country);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading country from backend:', error);
+      // Use local storage value if backend fails
     }
   };
 
@@ -205,7 +249,7 @@ const SettingsScreen = ({ navigation }) => {
         </Section>
 
         <Section title="Account">
-          <Row icon="globe-outline" label="Country" value="United States of America" onPress={() => navigation.navigate('CountrySelection')} />
+          <Row icon="globe-outline" label="Country" value={country} onPress={() => navigation.navigate('CountrySelection', { currentCountry: country })} />
           {isLoggedIn ? (
             <>
               <Row 

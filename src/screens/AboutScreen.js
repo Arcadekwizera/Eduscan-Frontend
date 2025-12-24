@@ -17,17 +17,14 @@ const AboutScreen = ({ navigation }) => {
 
   const handleTermsOfUse = () => {
     // Navigate to Terms of Use screen or open web view
-    console.log('Terms of Use tapped');
   };
 
   const handlePrivacyPolicy = () => {
     // Navigate to Privacy Policy screen or open web view
-    console.log('Privacy Policy tapped');
   };
 
   const handleOpenSourceLibraries = () => {
     // Navigate to Open Source Libraries screen
-    console.log('Open Source Libraries tapped');
   };
 
   const menuItems = [

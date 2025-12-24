@@ -38,6 +38,7 @@ import MessagesScreen from '../screens/MessagesScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 import SplashScreen from '../screens/SplashScreen';
 import LiveExpertSessionsScreen from '../screens/LiveExpertSessionsScreen';
+import SavedAnswersScreen from '../screens/SavedAnswersScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -57,7 +58,9 @@ function HomeStack() {
           title: 'Question',
           headerStyle: { backgroundColor: '#6366F1' },
           headerTintColor: '#fff',
-          headerTitleStyle: { fontWeight: 'bold' }
+          headerTitleStyle: { fontWeight: 'bold' },
+          headerBackTitle: '',
+          headerBackTitleVisible: false
         }}
       />
       <Stack.Screen 
@@ -125,6 +128,11 @@ function HomeStack() {
         component={AnswersOverviewScreen}
         options={{ headerShown: false }}
       />
+      <Stack.Screen 
+        name="UserProfile" 
+        component={ProfileScreen}
+        options={{ headerShown: false }}
+      />
     </Stack.Navigator>
   );
 }
@@ -159,12 +167,19 @@ function SearchStack() {
           title: 'Question',
           headerStyle: { backgroundColor: '#6366F1' },
           headerTintColor: '#fff',
-          headerTitleStyle: { fontWeight: 'bold' }
+          headerTitleStyle: { fontWeight: 'bold' },
+          headerBackTitle: '',
+          headerBackTitleVisible: false
         }}
       />
       <Stack.Screen 
         name="NoteDetail" 
         component={NoteDetailScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="UserProfile" 
+        component={ProfileScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>
@@ -187,6 +202,11 @@ function ProfileStack() {
       <Stack.Screen 
         name="Settings" 
         component={SettingsScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="NotificationSettings" 
+        component={NotificationSettingsScreen}
         options={{ headerShown: false }}
       />
       <Stack.Screen 
@@ -217,6 +237,75 @@ function ProfileStack() {
       <Stack.Screen 
         name="LiveExpertSessions" 
         component={LiveExpertSessionsScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="MyQuestions" 
+        component={MyQuestionsScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="TextbookSolutions" 
+        component={TextbookSolutionsScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="AnswersOverview" 
+        component={AnswersOverviewScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="PremiumUpgrade" 
+        component={PremiumUpgradeScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="AskQuestion" 
+        component={AskQuestionScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="SavedAnswers" 
+        component={SavedAnswersScreen}
+        options={{ headerShown: false }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+function CommunityStack() {
+  return (
+    <Stack.Navigator>
+      <Stack.Screen 
+        name="CommunityMain" 
+        component={CommunityScreen} 
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="QuestionDetail" 
+        component={QuestionDetailScreen}
+        options={{ 
+          title: 'Question',
+          headerStyle: { backgroundColor: '#6366F1' },
+          headerTintColor: '#fff',
+          headerTitleStyle: { fontWeight: 'bold' },
+          headerBackTitle: '',
+          headerBackTitleVisible: false
+        }}
+      />
+      <Stack.Screen 
+        name="AskQuestion" 
+        component={AskQuestionScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="Answer" 
+        component={AnswerScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="UserProfile" 
+        component={ProfileScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>
@@ -257,56 +346,56 @@ function MainAppNavigator() {
         headerShown: false,
       })}
     >
-        <Tab.Screen 
-          name="Home" 
-          component={HomeStack}
-          options={{
-            tabBarLabel: 'Home',
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />
-            ),
-          }}
-        />
-        <Tab.Screen 
-          name="Notes" 
-          component={SearchStack}
-          options={{
-            tabBarLabel: 'Notes',
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons name={focused ? 'document-text' : 'document-text-outline'} size={size} color={color} />
-            ),
-          }}
-        />
-        <Tab.Screen 
-          name="Ask" 
-          component={AITutorScreen}
-          options={{
-            tabBarLabel: 'Ask AI',
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons name={focused ? 'chatbubble' : 'chatbubble-outline'} size={size} color={color} />
-            ),
-          }}
-        />
-        <Tab.Screen 
-          name="Community" 
-          component={CommunityScreen}
-          options={{
-            tabBarLabel: 'Community',
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons name={focused ? 'people' : 'people-outline'} size={size} color={color} />
-            ),
-          }}
-        />
-        <Tab.Screen 
-          name="Profile" 
-          component={ProfileStack}
-          options={{
-            tabBarLabel: 'Profile',
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />
-            ),
-          }}
-        />
+      <Tab.Screen 
+        name="Home" 
+        component={HomeStack}
+        options={{
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ focused, color, size }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen 
+        name="Notes" 
+        component={SearchStack}
+        options={{
+          tabBarLabel: 'Notes',
+          tabBarIcon: ({ focused, color, size }) => (
+            <Ionicons name={focused ? 'document-text' : 'document-text-outline'} size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen 
+        name="Ask" 
+        component={AITutorScreen}
+        options={{
+          tabBarLabel: 'Ask AI',
+          tabBarIcon: ({ focused, color, size }) => (
+            <Ionicons name={focused ? 'chatbubble' : 'chatbubble-outline'} size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen 
+        name="Community" 
+        component={CommunityStack}
+        options={{
+          tabBarLabel: 'Community',
+          tabBarIcon: ({ focused, color, size }) => (
+            <Ionicons name={focused ? 'people' : 'people-outline'} size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen 
+        name="Profile" 
+        component={ProfileStack}
+        options={{
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ focused, color, size }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />
+          ),
+        }}
+      />
     </Tab.Navigator>
   );
 }

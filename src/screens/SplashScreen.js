@@ -8,17 +8,51 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api, setAuthToken } from '../services/api';
 
 const { width, height } = Dimensions.get('window');
 
 const SplashScreen = ({ navigation }) => {
   useEffect(() => {
-    // Show splash screen for 3 seconds then navigate to onboarding
-    const timer = setTimeout(() => {
-      navigation.replace('Onboarding');
-    }, 3000);
+    const checkAuthAndNavigate = async () => {
+      try {
+        // Check if user has a saved auth token
+        const token = await AsyncStorage.getItem('authToken');
+        
+        if (token) {
+          // Restore token in API service
+          setAuthToken(token);
+          
+          // Verify token is still valid
+          try {
+            await api.verifyToken();
+            // Token is valid, navigate directly to MainApp
+            navigation.replace('MainApp');
+            return;
+          } catch (error) {
+            // Token is invalid or expired, clear it
+            console.log('Token verification failed, clearing auth token');
+            await AsyncStorage.removeItem('authToken');
+            setAuthToken(null);
+          }
+        }
+        
+        // No valid token, navigate to onboarding
+        // Small delay to show splash screen
+        setTimeout(() => {
+          navigation.replace('Onboarding');
+        }, 2000);
+      } catch (error) {
+        console.error('Error checking auth status:', error);
+        // On error, navigate to onboarding
+        setTimeout(() => {
+          navigation.replace('Onboarding');
+        }, 2000);
+      }
+    };
 
-    return () => clearTimeout(timer);
+    checkAuthAndNavigate();
   }, [navigation]);
 
   return (

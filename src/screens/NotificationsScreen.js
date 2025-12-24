@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,46 +7,64 @@ import {
   StatusBar,
   TouchableOpacity,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { api } from '../services/api';
 
 const NotificationsScreen = ({ navigation }) => {
-  // Mock notification data
-  const [notifications] = useState([
-    {
-      id: '1',
-      type: 'rank',
-      title: 'You gained a new rank: Ambitious',
-      timeAgo: '5 days ago',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=face',
-      hasStar: true,
-    },
-    {
-      id: '2',
-      type: 'progress',
-      title: 'Your weekly progress report is available!',
-      timeAgo: '1 week ago',
-      avatar: 'https://images.unsplash.com/photo-1494790108755-2616b612b786?w=100&h=100&fit=crop&crop=face',
-      hasStar: false,
-    },
-    {
-      id: '3',
-      type: 'answer',
-      title: 'A new expert answer to your question in Physics has been posted.',
-      timeAgo: '3 weeks ago',
-      avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face',
-      hasStar: false,
-    },
-    {
-      id: '4',
-      type: 'group',
-      title: 'New study group "Calculus Masters" has been created.',
-      timeAgo: '1 month ago',
-      avatar: 'https://images.unsplash.com/photo-1522075469751-3849565d9d7a?w=100&h=100&fit=crop&crop=face',
-      hasStar: false,
-    },
-  ]);
+  const [notifications, setNotifications] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadNotifications();
+  }, []);
+
+  const loadNotifications = async () => {
+    try {
+      const data = await api.getNotifications();
+      
+      // Process notifications to match expected format
+      const processedNotifications = Array.isArray(data) ? data.map((notif) => ({
+        id: notif.id || notif._id || String(Date.now()),
+        type: notif.type || 'general',
+        title: notif.title || notif.message || notif.text || 'New notification',
+        timeAgo: formatTimeAgo(notif.createdAt || notif.timestamp || notif.date),
+        avatar: notif.avatar || notif.image || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=face',
+        hasStar: notif.hasStar || notif.isImportant || false,
+        read: notif.read || false,
+      })) : [];
+      
+      setNotifications(processedNotifications);
+    } catch (error) {
+      console.error('Error loading notifications:', error);
+      setNotifications([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const formatTimeAgo = (dateString) => {
+    if (!dateString) return 'Recently';
+    
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+    const diffWeeks = Math.floor(diffDays / 7);
+    const diffMonths = Math.floor(diffDays / 30);
+    
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+    if (diffWeeks < 4) return `${diffWeeks} week${diffWeeks > 1 ? 's' : ''} ago`;
+    if (diffMonths < 12) return `${diffMonths} month${diffMonths > 1 ? 's' : ''} ago`;
+    return date.toLocaleDateString();
+  };
 
   const handleBack = () => {
     navigation.goBack();
@@ -57,7 +75,7 @@ const NotificationsScreen = ({ navigation }) => {
   };
 
   const handleNotificationPress = (notification) => {
-    console.log('Notification pressed:', notification.title);
+    // Handle notification press
   };
 
   return (
@@ -83,11 +101,25 @@ const NotificationsScreen = ({ navigation }) => {
           </View>
         </TouchableOpacity>
 
-        {/* Older Notifications Heading */}
-        <Text style={styles.olderHeading}>Older notifications</Text>
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#6366F1" />
+          </View>
+        ) : (
+          <>
+            {/* Older Notifications Heading */}
+            {notifications.length > 0 && (
+              <Text style={styles.olderHeading}>Older notifications</Text>
+            )}
 
-        {/* Notifications List */}
-        {notifications.map((notification) => (
+            {/* Notifications List */}
+            {notifications.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Ionicons name="notifications-off-outline" size={48} color="#9CA3AF" />
+                <Text style={styles.emptyText}>No notifications yet</Text>
+              </View>
+            ) : (
+              notifications.map((notification) => (
           <TouchableOpacity
             key={notification.id}
             style={styles.notificationItem}
@@ -108,7 +140,10 @@ const NotificationsScreen = ({ navigation }) => {
               </View>
             </View>
             </TouchableOpacity>
-        ))}
+              ))
+            )}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -215,6 +250,23 @@ const styles = StyleSheet.create({
   notificationTime: {
     fontSize: 13,
     color: '#9CA3AF',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: '#9CA3AF',
+    marginTop: 16,
   },
 });
 

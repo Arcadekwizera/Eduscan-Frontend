@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,68 +8,35 @@ import {
   TouchableOpacity,
   TextInput,
   Image,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 const TextbookSolutionsScreen = ({ navigation }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [openedBooks, setOpenedBooks] = useState([]);
+  const [textbooks, setTextbooks] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const openedBooks = [
-    {
-      id: 1,
-      title: "Algebra 2, Volume 2, Student Edition",
-      cover: "https://via.placeholder.com/80x100/4F46E5/FFFFFF?text=A2",
-    },
-    {
-      id: 2,
-      title: "Calculus Early Transcendentals",
-      cover: "https://via.placeholder.com/80x100/10B981/FFFFFF?text=C",
-    },
-    {
-      id: 3,
-      title: "Physics for Scientists",
-      cover: "https://via.placeholder.com/80x100/F59E0B/FFFFFF?text=P",
-    },
-  ];
+  useEffect(() => {
+    loadTextbooks();
+  }, []);
 
-  const textbooks = [
-    {
-      id: 1,
-      title: "Algebra 1, Volume 2, Student Edition",
-      author: "Go Math! Practice Fluency Workbook Grade 6, California 1st Edition",
-      year: "2023",
-      cover: "https://via.placeholder.com/60x80/6366F1/FFFFFF?text=A1",
-    },
-    {
-      id: 2,
-      title: "Carnegie Learning Algebra 1, Student Edition",
-      author: "Carnegie Learning",
-      year: "2022",
-      cover: "https://via.placeholder.com/60x80/10B981/FFFFFF?text=CL",
-    },
-    {
-      id: 3,
-      title: "Geometry Common Core Edition",
-      author: "Pearson Education",
-      year: "2023",
-      cover: "https://via.placeholder.com/60x80/8B5CF6/FFFFFF?text=G",
-    },
-    {
-      id: 4,
-      title: "Calculus Early Transcendentals",
-      author: "James Stewart",
-      year: "2021",
-      cover: "https://via.placeholder.com/60x80/F59E0B/FFFFFF?text=C",
-    },
-    {
-      id: 5,
-      title: "Physics for Scientists and Engineers",
-      author: "Raymond A. Serway",
-      year: "2022",
-      cover: "https://via.placeholder.com/60x80/EF4444/FFFFFF?text=P",
-    },
-  ];
+  const loadTextbooks = async () => {
+    try {
+      // TODO: Replace with real API call when endpoint is available
+      setOpenedBooks([]);
+      setTextbooks([]);
+    } catch (error) {
+      console.error('Error loading textbooks:', error);
+      setOpenedBooks([]);
+      setTextbooks([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleBookPress = (book) => {
     navigation.navigate('SolutionSteps', { book });
@@ -112,44 +79,62 @@ const TextbookSolutionsScreen = ({ navigation }) => {
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Opened Books Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Opened books</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.openedBooksContainer}>
-            {openedBooks.map((book) => (
-              <TouchableOpacity 
-                key={book.id} 
-                style={styles.openedBookItem}
-                onPress={() => handleBookPress(book)}
-              >
-                <Image source={{ uri: book.cover }} style={styles.openedBookCover} />
-                <Text style={styles.openedBookTitle} numberOfLines={2}>
-                  {book.title}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Textbook List */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>All Textbooks</Text>
-          {textbooks.map((book) => (
-            <TouchableOpacity 
-              key={book.id} 
-              style={styles.textbookItem}
-              onPress={() => handleBookPress(book)}
-            >
-              <Image source={{ uri: book.cover }} style={styles.textbookCover} />
-              <View style={styles.textbookInfo}>
-                <Text style={styles.textbookTitle}>{book.title}</Text>
-                <Text style={styles.textbookAuthor}>{book.author}</Text>
-                <Text style={styles.textbookYear}>{book.year}</Text>
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#6366F1" />
+          </View>
+        ) : (
+          <>
+            {/* Opened Books Section */}
+            {openedBooks.length > 0 && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Opened books</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.openedBooksContainer}>
+                  {openedBooks.map((book) => (
+                    <TouchableOpacity 
+                      key={book.id} 
+                      style={styles.openedBookItem}
+                      onPress={() => handleBookPress(book)}
+                    >
+                      <Image source={{ uri: book.cover }} style={styles.openedBookCover} />
+                      <Text style={styles.openedBookTitle} numberOfLines={2}>
+                        {book.title}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#D1D5DB" />
-            </TouchableOpacity>
-          ))}
-        </View>
+            )}
+
+            {/* Textbook List */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>All Textbooks</Text>
+              {textbooks.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                  <Ionicons name="book-outline" size={48} color="#9CA3AF" />
+                  <Text style={styles.emptyText}>No textbooks available</Text>
+                  <Text style={styles.emptySubtext}>Textbooks will appear here when available</Text>
+                </View>
+              ) : (
+                textbooks.map((book) => (
+                  <TouchableOpacity 
+                    key={book.id} 
+                    style={styles.textbookItem}
+                    onPress={() => handleBookPress(book)}
+                  >
+                    <Image source={{ uri: book.cover }} style={styles.textbookCover} />
+                    <View style={styles.textbookInfo}>
+                      <Text style={styles.textbookTitle}>{book.title}</Text>
+                      <Text style={styles.textbookAuthor}>{book.author}</Text>
+                      <Text style={styles.textbookYear}>{book.year}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={20} color="#D1D5DB" />
+                  </TouchableOpacity>
+                ))
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
 
       {/* Filter Button */}
@@ -316,6 +301,30 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
   },
 });
 

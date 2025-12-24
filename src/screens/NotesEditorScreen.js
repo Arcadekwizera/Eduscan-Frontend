@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,14 +7,27 @@ import {
   TouchableOpacity,
   StatusBar,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../services/api';
+import { formatAuthError } from '../utils/errorHandler';
 
-const NotesEditorScreen = ({ navigation }) => {
+const NotesEditorScreen = ({ navigation, route }) => {
+  const { note } = route.params || {};
+  const isEditing = !!note;
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+
+  useEffect(() => {
+    if (note) {
+      setTitle(note.title || '');
+      setContent(note.content || '');
+    }
+  }, [note]);
 
   const handleBack = () => {
     navigation.goBack();
@@ -32,26 +45,48 @@ const NotesEditorScreen = ({ navigation }) => {
     }
 
     try {
-      await api.createNote({ 
-        title: title.trim(), 
-        content: content.trim() 
-      });
-      
-      Alert.alert(
-        'Saved', 
-        'Note saved!',
-        [
-          {
-            text: 'OK',
-            onPress: () => navigation.goBack()
-          }
-        ]
-      );
+      if (isEditing && note) {
+        // Update existing note
+        const noteId = note.id || note._id;
+        await api.updateNote(noteId, { 
+          title: title.trim(), 
+          content: content.trim() 
+        });
+        
+        Alert.alert(
+          'Updated', 
+          'Note updated!',
+          [
+            {
+              text: 'OK',
+              onPress: () => navigation.navigate('SearchMain')
+            }
+          ]
+        );
+      } else {
+        // Create new note
+        await api.createNote({ 
+          title: title.trim(), 
+          content: content.trim() 
+        });
+        
+        Alert.alert(
+          'Saved', 
+          'Note saved!',
+          [
+            {
+              text: 'OK',
+              onPress: () => navigation.navigate('SearchMain')
+            }
+          ]
+        );
+      }
     } catch (error) {
       console.error('save note error:', error);
+      const errorMsg = formatAuthError(error) || (isEditing ? 'Couldn\'t update. Try again?' : 'Couldn\'t save. Try again?');
       Alert.alert(
         'Error', 
-        'Couldn\'t save. Try again?',
+        errorMsg,
         [{ text: 'OK' }]
       );
     }
@@ -66,43 +101,54 @@ const NotesEditorScreen = ({ navigation }) => {
         <TouchableOpacity onPress={handleBack} style={styles.backButton}>
           <Ionicons name="chevron-back" size={24} color="#111827" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>New</Text>
+        <Text style={styles.headerTitle}>{isEditing ? 'Edit' : 'Create new note'}</Text>
         <View style={styles.headerSpacer} />
       </View>
 
       {/* Content */}
-      <View style={styles.content}>
-        {/* Title Section */}
-        <View style={styles.inputSection}>
-          <Text style={styles.label}>Title</Text>
-          <TextInput
-            style={styles.titleInput}
-            placeholder="Note title"
-            placeholderTextColor="#9CA3AF"
-            value={title}
-            onChangeText={setTitle}
-          />
-        </View>
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        <ScrollView 
+          style={styles.content}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Title Section */}
+          <View style={styles.inputSection}>
+            <Text style={styles.label}>Title</Text>
+            <TextInput
+              style={styles.titleInput}
+              placeholder="Note title"
+              placeholderTextColor="#9CA3AF"
+              value={title}
+              onChangeText={setTitle}
+            />
+          </View>
 
-        {/* Content Section */}
-        <View style={styles.inputSection}>
-          <Text style={styles.label}>Content</Text>
-          <TextInput
-            style={styles.contentInput}
-            placeholder="Write your notes here..."
-            placeholderTextColor="#9CA3AF"
-            multiline
-            textAlignVertical="top"
-            value={content}
-            onChangeText={setContent}
-          />
-        </View>
+          {/* Content Section */}
+          <View style={styles.inputSection}>
+            <Text style={styles.label}>Content</Text>
+            <TextInput
+              style={styles.contentInput}
+              placeholder="Write your notes here..."
+              placeholderTextColor="#9CA3AF"
+              multiline
+              textAlignVertical="top"
+              value={content}
+              onChangeText={setContent}
+            />
+          </View>
 
-        {/* Confirm Button */}
-        <TouchableOpacity style={styles.confirmButton} onPress={handleConfirm}>
-          <Text style={styles.confirmText}>CONFIRM</Text>
-        </TouchableOpacity>
-      </View>
+          {/* Confirm Button */}
+          <TouchableOpacity style={styles.confirmButton} onPress={handleConfirm}>
+            <Text style={styles.confirmText}>CONFIRM</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
@@ -133,14 +179,20 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 40,
   },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
   content: {
     flex: 1,
     backgroundColor: '#ffffff',
     marginHorizontal: 16,
     marginVertical: 16,
     borderRadius: 12,
+  },
+  scrollContent: {
     paddingHorizontal: 20,
     paddingVertical: 24,
+    paddingBottom: 40,
   },
   inputSection: {
     marginBottom: 24,

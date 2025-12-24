@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, StatusBar, Alert } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, StatusBar, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -40,6 +40,7 @@ const LoginScreen = ({ navigation }) => {
       const { token } = await api.login(email, password);
       setAuthToken(token);
       await AsyncStorage.setItem('authToken', token);
+      // Profile image is now stored in backend, no need to clear AsyncStorage
       navigation.replace('MainApp');
     } catch (e) {
       console.error('Login failed', e);
@@ -61,8 +62,16 @@ const LoginScreen = ({ navigation }) => {
       }
       
       // Handle specific error cases
-      if (errorMessage.includes('invalid credentials')) {
-        errorMessage = 'Invalid email or password. Please check your credentials and try again.';
+      if (errorMessage.includes('invalid credentials') || 
+          errorMessage.includes('Authentication failed') || 
+          errorMessage.includes('authentication failed') ||
+          errorMessage.includes('Incorrect email') ||
+          errorMessage.includes('Incorrect password') ||
+          errorMessage.toLowerCase().includes('wrong password') ||
+          errorMessage.toLowerCase().includes('wrong email') ||
+          errorMessage.toLowerCase().includes('user not found') ||
+          errorMessage.toLowerCase().includes('invalid email or password')) {
+        errorMessage = 'Incorrect email or password.';
       } else if (errorMessage.includes('Too many authentication attempts')) {
         errorMessage = 'Too many login attempts. Please wait a few minutes before trying again.';
       } else if (errorMessage.includes('Network request failed')) {
@@ -76,11 +85,11 @@ const LoginScreen = ({ navigation }) => {
   };
 
   const handleForgotPassword = () => {
-    console.log('forgot password');
+    // Forgot password handler
   };
 
   const handleGoogleLogin = () => {
-    console.log('google login');
+    // Google login handler
   };
 
   return (
@@ -99,17 +108,27 @@ const LoginScreen = ({ navigation }) => {
       </View>
 
       {/* Content */}
-      <View style={styles.content}>
-        <View style={styles.welcomeSection}>
-          <Text style={styles.title}>Welcome again</Text>
-          <Text style={styles.subtitle}>
-            Get instant answers, scan your homework to solve it, and ace your exams with{' '}
-            <Text style={styles.boldText}>AI-powered features</Text> tailored to your learning style!
-          </Text>
-        </View>
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        <ScrollView 
+          style={styles.content}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.welcomeSection}>
+            <Text style={styles.title}>Welcome again</Text>
+            <Text style={styles.subtitle}>
+              Get instant answers, scan your homework to solve it, and ace your exams with{' '}
+              <Text style={styles.boldText}>AI-powered features</Text> tailored to your learning style!
+            </Text>
+          </View>
 
-        {/* Input Fields */}
-        <View style={styles.inputSection}>
+          {/* Input Fields */}
+          <View style={styles.inputSection}>
           <TextInput
             style={[styles.input, error && styles.inputError]}
             placeholder="Username or email"
@@ -189,7 +208,8 @@ const LoginScreen = ({ navigation }) => {
 
         {/* Privacy Statement */}
         <Text style={styles.privacyText}>We never share anything on your behalf.</Text>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
@@ -216,7 +236,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   signUpButton: {
-    backgroundColor: '#FCD34D',
+    
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 6,
@@ -226,14 +246,20 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
   content: {
     flex: 1,
     backgroundColor: '#fff',
     marginHorizontal: 20,
     marginBottom: 20,
     borderRadius: 16,
+  },
+  scrollContent: {
     paddingHorizontal: 24,
     paddingVertical: 32,
+    paddingBottom: 40,
   },
   welcomeSection: {
     marginBottom: 32,

@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   FlatList,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -31,8 +32,20 @@ const NotesListScreen = ({ navigation }) => {
 
   const loadNotes = async () => {
     try {
+      setLoading(true);
       const data = await api.getNotes();
-      setNotes(data);
+      
+      // Handle different response formats
+      let notesArray = [];
+      if (Array.isArray(data)) {
+        notesArray = data;
+      } else if (data && Array.isArray(data.notes)) {
+        notesArray = data.notes;
+      } else if (data && data.data && Array.isArray(data.data)) {
+        notesArray = data.data;
+      }
+      
+      setNotes(notesArray);
     } catch (error) {
       console.error('Failed to load notes:', error);
       // Don't set fallback data - show empty state
@@ -51,27 +64,51 @@ const NotesListScreen = ({ navigation }) => {
   };
 
   const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
+    if (!dateString) return 'No date';
+    
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) {
+        return 'Invalid date';
+      }
+      return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+    } catch (e) {
+      return 'Invalid date';
+    }
   };
 
   const groupNotesByDate = (notes) => {
+    if (!Array.isArray(notes) || notes.length === 0) {
+      return { todayNotes: [], olderNotes: [] };
+    }
+
     const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
+    today.setHours(0, 0, 0, 0);
 
     const todayNotes = [];
     const olderNotes = [];
 
     notes.forEach(note => {
-      const noteDate = new Date(note.createdAt);
-      if (noteDate.toDateString() === today.toDateString()) {
-        todayNotes.push(note);
-      } else {
+      if (!note.createdAt) {
+        olderNotes.push(note);
+        return;
+      }
+      
+      try {
+        const noteDate = new Date(note.createdAt);
+        noteDate.setHours(0, 0, 0, 0);
+        
+        if (noteDate.getTime() === today.getTime()) {
+          todayNotes.push(note);
+        } else {
+          olderNotes.push(note);
+        }
+      } catch (e) {
+        // If date parsing fails, add to older notes
         olderNotes.push(note);
       }
     });
@@ -97,12 +134,12 @@ const NotesListScreen = ({ navigation }) => {
         <Text style={styles.sectionTitle}>{title}</Text>
         {data.map((note) => (
           <TouchableOpacity
-            key={note.id}
+            key={note.id || note._id || `note-${Math.random()}`}
             style={styles.noteItem}
             onPress={() => handleNotePress(note)}
           >
-            <Text style={styles.noteTitle}>{note.title}</Text>
-            <Text style={styles.noteDate}>{formatDate(note.createdAt)}</Text>
+            <Text style={styles.noteTitle}>{note.title || 'Untitled Note'}</Text>
+            <Text style={styles.noteDate}>{formatDate(note.createdAt || note.date || note.timestamp)}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -161,6 +198,7 @@ const NotesListScreen = ({ navigation }) => {
 
       {loading ? (
         <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#6366F1" />
           <Text style={styles.loadingText}>Loading notes...</Text>
         </View>
       ) : notes.length === 0 ? (
@@ -169,8 +207,8 @@ const NotesListScreen = ({ navigation }) => {
         </View>
       ) : (
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {renderSection('Today', todayNotes)}
-          {renderSection('Earlier', olderNotes)}
+          {todayNotes.length > 0 && renderSection('Today', todayNotes)}
+          {olderNotes.length > 0 && renderSection('Earlier', olderNotes)}
         </ScrollView>
       )}
 

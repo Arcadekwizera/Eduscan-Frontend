@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,18 +9,23 @@ import {
   Image,
   Modal,
   TextInput,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { normalizeFont, scale } from '../utils/responsive';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as Speech from 'expo-speech';
+import { Audio } from 'expo-av';
+import { api } from '../services/api';
 
 const HomeScreen = ({ navigation }) => {
   const [showVoiceSearch, setShowVoiceSearch] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [voiceText, setVoiceText] = useState('');
   const [searchResults, setSearchResults] = useState([]);
+  const recordingRef = useRef(null);
 
   const handleAskQuestion = (type) => {
     if (type === 'text') {
@@ -46,20 +51,24 @@ const HomeScreen = ({ navigation }) => {
     navigation.navigate('PremiumUpgrade');
   };
 
-  const stopVoiceSearch = () => {
+  const stopVoiceSearch = async () => {
+    if (recordingRef.current) {
+      try {
+        await recordingRef.current.stopAndUnloadAsync();
+        recordingRef.current = null;
+      } catch (error) {
+        console.error('Error stopping recording on modal close:', error);
+      }
+    }
+    
     setShowVoiceSearch(false);
     setIsListening(false);
+    setIsTranscribing(false);
   };
 
   const handleVoiceInput = (text) => {
     setVoiceText(text);
-    // Simulate search results based on voice input
-    const mockResults = [
-      { id: 1, title: `Result for "${text}"`, description: 'This is a mock search result' },
-      { id: 2, title: `Related to "${text}"`, description: 'Another mock result' },
-      { id: 3, title: `Answer for "${text}"`, description: 'Third mock result' },
-    ];
-    setSearchResults(mockResults);
+    setSearchResults([]);
   };
 
   const speakText = (text) => {
@@ -70,26 +79,122 @@ const HomeScreen = ({ navigation }) => {
     });
   };
 
-  const simulateVoiceRecognition = () => {
-    setIsListening(true);
-    // Simulate voice recognition delay
-    setTimeout(() => {
-      const mockVoiceText = "What is the derivative of x squared?";
-      handleVoiceInput(mockVoiceText);
+  const startVoiceRecording = async () => {
+    try {
+      const { status } = await Audio.requestPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permission Required',
+          'Please grant microphone permission to use voice search',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: true,
+        playsInSilentModeIOS: true,
+        staysActiveInBackground: false,
+      });
+
+      const { recording } = await Audio.Recording.createAsync(
+        Audio.RecordingOptionsPresets.HIGH_QUALITY
+      );
+      
+      recordingRef.current = recording;
+      setIsListening(true);
+    } catch (error) {
+      console.error('Failed to start recording:', error);
+      Alert.alert('Error', `Failed to start recording: ${error.message || 'Please try again.'}`);
       setIsListening(false);
-    }, 2000);
+    }
   };
+
+  const stopVoiceRecording = async () => {
+    try {
+      if (!recordingRef.current) {
+        setIsListening(false);
+        return;
+      }
+      
+      const recording = recordingRef.current;
+      setIsListening(false);
+      setIsTranscribing(true);
+      
+      await recording.stopAndUnloadAsync();
+      const uri = recording.getURI();
+      
+      if (!uri) {
+        throw new Error('No recording URI available');
+      }
+      
+      recordingRef.current = null;
+
+      try {
+        const result = await api.transcribeAudio(uri, 'en');
+        const transcribedText = result.text;
+
+        if (!transcribedText || !transcribedText.trim()) {
+          Alert.alert('No Speech Detected', 'Could not detect any speech. Please try again.');
+          setIsTranscribing(false);
+          return;
+        }
+
+        setVoiceText(transcribedText);
+        setIsTranscribing(false);
+      } catch (error) {
+        console.error('Transcription error:', error);
+        Alert.alert(
+          'Transcription Failed',
+          error.message || 'Failed to transcribe audio. Please try again.',
+          [{ text: 'OK', onPress: () => setIsTranscribing(false) }]
+        );
+        setIsTranscribing(false);
+      }
+    } catch (error) {
+      console.error('Failed to stop recording:', error);
+      Alert.alert('Error', `Failed to stop recording: ${error.message || 'Please try again.'}`);
+      setIsListening(false);
+      setIsTranscribing(false);
+      recordingRef.current = null;
+    }
+  };
+
+  const handleVoiceRecording = () => {
+    if (!isListening) {
+      startVoiceRecording();
+    } else {
+      stopVoiceRecording();
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (recordingRef.current) {
+        recordingRef.current.stopAndUnloadAsync().catch(console.error);
+        recordingRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+      if (!showVoiceSearch && recordingRef.current) {
+      recordingRef.current.stopAndUnloadAsync().catch(console.error);
+      recordingRef.current = null;
+      setIsListening(false);
+      setIsTranscribing(false);
+    }
+  }, [showVoiceSearch]);
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar 
-  barStyle="dark-content" // black content
-  backgroundColor="#FFFFFF" // white background
-  translucent={false} // ensure backgroundColor is applied on Android
+  barStyle="dark-content"
+  backgroundColor="#FFFFFF"
+  translucent={false}
 />
       
       <LinearGradient
-        // Approximate 160.75deg using start/end coordinates
         start={{ x: 0.84, y: 0.08 }}
         end={{ x: 0.16, y: 0.92 }}
         colors={[ '#0C104D', '#020315' ]}
@@ -97,7 +202,6 @@ const HomeScreen = ({ navigation }) => {
         style={styles.gradient}
       >
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Help Banner (now contains Ask Question section) */}
           <View style={styles.helpBanner}>
             <View style={styles.topHelpContentRow}>
   <Text style={styles.helpTitle}>Need help with history?</Text>
@@ -114,7 +218,6 @@ const HomeScreen = ({ navigation }) => {
 </View>
 
 
-            {/* Ask Question Section */}
             <View style={styles.askSection}>
   <Text style={styles.askSectionTitle}>Ask a question</Text>
   <View style={styles.askButtons}>
@@ -140,14 +243,13 @@ const HomeScreen = ({ navigation }) => {
 </View>
           </View>
 
-          {/* Feature Cards */}
           <View style={styles.featureCards}>
             <TouchableOpacity 
               style={[styles.featureCard, styles.mathCard]}
               onPress={() => handleFeaturePress('math')}
             >
               <Ionicons name="calculator" size={32} color="#fff" />
-              <Text style={styles.featureTitle}>Math Solver</Text>
+              <Text style={styles.featureTitle} numberOfLines={1} adjustsFontSizeToFit={true} minimumFontScale={0.8}>Math Solver</Text>
             </TouchableOpacity>
             
             <TouchableOpacity 
@@ -155,7 +257,7 @@ const HomeScreen = ({ navigation }) => {
               onPress={() => handleFeaturePress('answer')}
             >
               <Ionicons name="chatbubble" size={32} color="#fff" />
-              <Text style={styles.featureTitle}>Give Answer</Text>
+              <Text style={styles.featureTitle} numberOfLines={1} adjustsFontSizeToFit={true} minimumFontScale={0.8}>Give Answer</Text>
             </TouchableOpacity>
             
             <TouchableOpacity 
@@ -163,11 +265,10 @@ const HomeScreen = ({ navigation }) => {
               onPress={() => handleFeaturePress('community')}
             >
               <Ionicons name="people" size={32} color="#fff" />
-              <Text style={styles.featureTitle}>Community</Text>
+              <Text style={styles.featureTitle} numberOfLines={1} adjustsFontSizeToFit={true} minimumFontScale={0.8}>Community</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Premium Access Banner */}
           <TouchableOpacity style={styles.premiumBanner} onPress={handlePremiumUpgrade}>
             <View style={styles.premiumContent}>
               <View style={styles.premiumText}>
@@ -182,7 +283,6 @@ const HomeScreen = ({ navigation }) => {
         </ScrollView>
       </LinearGradient>
 
-      {/* Voice Search Modal */}
       <Modal
         visible={showVoiceSearch}
         transparent={true}
@@ -207,6 +307,18 @@ const HomeScreen = ({ navigation }) => {
                   </View>
                   <Text style={styles.listeningText}>Listening...</Text>
                   <Text style={styles.listeningSubtext}>Speak your question</Text>
+                  <TouchableOpacity 
+                    style={styles.stopRecordingButton}
+                    onPress={handleVoiceRecording}
+                  >
+                    <Text style={styles.stopRecordingText}>Stop Recording</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : isTranscribing ? (
+                <View style={styles.listeningContainer}>
+                  <ActivityIndicator size="large" color="#22C55E" />
+                  <Text style={styles.listeningText}>Transcribing...</Text>
+                  <Text style={styles.listeningSubtext}>Please wait</Text>
                 </View>
               ) : (
                 <View style={styles.voiceInputContainer}>
@@ -221,11 +333,25 @@ const HomeScreen = ({ navigation }) => {
                   
                   <TouchableOpacity 
                     style={styles.listenButton} 
-                    onPress={simulateVoiceRecognition}
+                    onPress={handleVoiceRecording}
                   >
                     <Ionicons name="mic" size={24} color="#FFFFFF" />
                   </TouchableOpacity>
                 </View>
+              )}
+              
+              {voiceText.trim() && !isListening && !isTranscribing && (
+                <TouchableOpacity
+                  style={styles.sendToAITutorButton}
+                  onPress={() => {
+                    navigation.navigate('Ask', { voiceText: voiceText.trim() });
+                    setShowVoiceSearch(false);
+                    setVoiceText('');
+                  }}
+                >
+                  <Text style={styles.sendToAITutorText}>Send to AI Tutor</Text>
+                  <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
               )}
               
               {searchResults.length > 0 && (
@@ -273,7 +399,7 @@ const styles = StyleSheet.create({
   marginBottom: 20,
   marginHorizontal: -20,
   flexDirection: 'column',
-  justifyContent: 'space-between', // push askSection to bottom
+  justifyContent: 'space-between',
   minHeight: 300,
 },
 
@@ -290,12 +416,12 @@ const styles = StyleSheet.create({
   },
   topHelpContentRow: {
   flexDirection: 'row',
-  justifyContent: 'space-between', // title left, image right
+  justifyContent: 'space-between',
   alignItems: 'center',
-  marginBottom: 20, // spacing before Ask Section
+  marginBottom: 20,
 },
   helpIllustration: {
-  width: scale(120), // adjust as needed
+  width: scale(120),
   height: scale(120),
   alignItems: 'center',
   justifyContent: 'center',
@@ -374,7 +500,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EC4899',
   },
   featureTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#fff',
     marginTop: 8,
@@ -494,6 +620,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
+  },
+  stopRecordingButton: {
+    marginTop: 30,
+    paddingHorizontal: 30,
+    paddingVertical: 12,
+    backgroundColor: '#EF4444',
+    borderRadius: 25,
+  },
+  stopRecordingText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  sendToAITutorButton: {
+    marginTop: 20,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    backgroundColor: '#4F46E5',
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  sendToAITutorText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   searchResultsContainer: {
     marginTop: 20,

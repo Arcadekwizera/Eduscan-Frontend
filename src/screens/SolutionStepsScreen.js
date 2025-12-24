@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   StatusBar,
   TouchableOpacity,
   Image,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,22 +16,37 @@ import { Ionicons } from '@expo/vector-icons';
 const SolutionStepsScreen = ({ route, navigation }) => {
   const { book } = route.params || {};
   const [currentStep, setCurrentStep] = useState(1);
-  const [totalSteps] = useState(3);
+  const [totalSteps, setTotalSteps] = useState(1);
   const [tipExpanded, setTipExpanded] = useState(false);
   const [explanationExpanded, setExplanationExpanded] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+  const [solutionData, setSolutionData] = useState(null);
 
-  const solutionData = {
-    bookTitle: book?.title || "Algebra 1, Volume 2, Student Edition",
-    bookCover: book?.cover || "https://via.placeholder.com/60x80/6366F1/FFFFFF?text=A1",
-    tip: "Remember that sequences can be arithmetic or geometric. Look for patterns in the differences or ratios between terms.",
-    explanation: "The word 'MY' (mythology) is a sequence because it follows a specific pattern. In mathematics, a sequence is an ordered list of numbers or terms that follow a particular rule or pattern.",
-    steps: [
-      "Identify the pattern in the sequence",
-      "Determine if it's arithmetic or geometric",
-      "Find the explicit rule for the sequence",
-      "Verify the recursive rule if applicable"
-    ],
-    finalAnswer: "The summary triangle is filled with appropriate words."
+  useEffect(() => {
+    loadSolutionData();
+  }, []);
+
+  const loadSolutionData = async () => {
+    try {
+      // TODO: Replace with real API call when endpoint is available
+      if (book) {
+        setSolutionData({
+          bookTitle: book.title || 'Textbook Solution',
+          bookCover: book.cover || null,
+          tip: null,
+          explanation: null,
+          steps: [],
+          finalAnswer: null,
+        });
+      } else {
+        setSolutionData(null);
+      }
+    } catch (error) {
+      console.error('Error loading solution data:', error);
+      setSolutionData(null);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handlePrevious = () => {
@@ -51,6 +68,44 @@ const SolutionStepsScreen = ({ route, navigation }) => {
     );
   };
 
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
+            <Ionicons name="arrow-back" size={24} color="#111827" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Solving steps</Text>
+          <View style={{ width: 24 }} />
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#6366F1" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!solutionData) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
+            <Ionicons name="arrow-back" size={24} color="#111827" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Solving steps</Text>
+          <View style={{ width: 24 }} />
+        </View>
+        <View style={styles.emptyContainer}>
+          <Ionicons name="book-outline" size={48} color="#9CA3AF" />
+          <Text style={styles.emptyText}>No solution available</Text>
+          <Text style={styles.emptySubtext}>Solution data will appear here when available</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
@@ -69,7 +124,13 @@ const SolutionStepsScreen = ({ route, navigation }) => {
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {/* Book Info */}
         <View style={styles.bookInfo}>
-          <Image source={{ uri: solutionData.bookCover }} style={styles.bookCover} />
+          {solutionData.bookCover ? (
+            <Image source={{ uri: solutionData.bookCover }} style={styles.bookCover} />
+          ) : (
+            <View style={[styles.bookCover, styles.bookCoverPlaceholder]}>
+              <Ionicons name="book" size={24} color="#9CA3AF" />
+            </View>
+          )}
           <View style={styles.bookDetails}>
             <Text style={styles.bookTitle}>{solutionData.bookTitle}</Text>
             <View style={styles.expertBadge}>
@@ -80,84 +141,87 @@ const SolutionStepsScreen = ({ route, navigation }) => {
         </View>
 
         {/* Tip Section */}
-        <View style={styles.section}>
-          <TouchableOpacity 
-            style={styles.sectionHeader}
-            onPress={() => setTipExpanded(!tipExpanded)}
-          >
-            <View style={styles.sectionTitleContainer}>
-              <Ionicons name="bulb-outline" size={20} color="#F59E0B" />
-              <Text style={styles.sectionTitle}>Tip</Text>
-            </View>
-            <Ionicons 
-              name={tipExpanded ? "chevron-up" : "chevron-down"} 
-              size={20} 
-              color="#6B7280" 
-            />
-          </TouchableOpacity>
-          {tipExpanded && (
-            <View style={styles.sectionContent}>
-              <Text style={styles.tipText}>{solutionData.tip}</Text>
-            </View>
-          )}
-        </View>
+        {solutionData.tip && (
+          <View style={styles.section}>
+            <TouchableOpacity 
+              style={styles.sectionHeader}
+              onPress={() => setTipExpanded(!tipExpanded)}
+            >
+              <View style={styles.sectionTitleContainer}>
+                <Ionicons name="bulb-outline" size={20} color="#F59E0B" />
+                <Text style={styles.sectionTitle}>Tip</Text>
+              </View>
+              <Ionicons 
+                name={tipExpanded ? "chevron-up" : "chevron-down"} 
+                size={20} 
+                color="#6B7280" 
+              />
+            </TouchableOpacity>
+            {tipExpanded && (
+              <View style={styles.sectionContent}>
+                <Text style={styles.tipText}>{solutionData.tip}</Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Explanation Section */}
-        <View style={styles.section}>
-          <TouchableOpacity 
-            style={styles.sectionHeader}
-            onPress={() => setExplanationExpanded(!explanationExpanded)}
-          >
-            <View style={styles.sectionTitleContainer}>
-              <Ionicons name="book-outline" size={20} color="#6366F1" />
-              <Text style={styles.sectionTitle}>Explanation</Text>
-            </View>
-            <Ionicons 
-              name={explanationExpanded ? "chevron-up" : "chevron-down"} 
-              size={20} 
-              color="#6B7280" 
-            />
-          </TouchableOpacity>
-          {explanationExpanded && (
-            <View style={styles.sectionContent}>
-              <Text style={styles.explanationText}>{solutionData.explanation}</Text>
-            </View>
-          )}
-        </View>
+        {solutionData.explanation && (
+          <View style={styles.section}>
+            <TouchableOpacity 
+              style={styles.sectionHeader}
+              onPress={() => setExplanationExpanded(!explanationExpanded)}
+            >
+              <View style={styles.sectionTitleContainer}>
+                <Ionicons name="book-outline" size={20} color="#6366F1" />
+                <Text style={styles.sectionTitle}>Explanation</Text>
+              </View>
+              <Ionicons 
+                name={explanationExpanded ? "chevron-up" : "chevron-down"} 
+                size={20} 
+                color="#6B7280" 
+              />
+            </TouchableOpacity>
+            {explanationExpanded && (
+              <View style={styles.sectionContent}>
+                <Text style={styles.explanationText}>{solutionData.explanation}</Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Steps Section */}
-        <View style={styles.stepsSection}>
-          <Text style={styles.stepCounter}>Step {currentStep} of {totalSteps}</Text>
-          
-          <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>Understanding the Problem</Text>
-            <Text style={styles.stepDescription}>
-              The word 'MY' (mythology) is a sequence because it follows a specific pattern. 
-              In mathematics, a sequence is an ordered list of numbers or terms that follow 
-              a particular rule or pattern.
-            </Text>
+        {solutionData.steps && solutionData.steps.length > 0 && (
+          <View style={styles.stepsSection}>
+            <Text style={styles.stepCounter}>Step {currentStep} of {totalSteps}</Text>
             
-            <View style={styles.stepList}>
-              {solutionData.steps.map((step, index) => (
-                <View key={index} style={styles.stepItem}>
-                  <View style={styles.stepBullet} />
-                  <Text style={styles.stepText}>{step}</Text>
-                </View>
-              ))}
+            <View style={styles.stepContent}>
+              <Text style={styles.stepTitle}>Solution Steps</Text>
+              
+              <View style={styles.stepList}>
+                {solutionData.steps.map((step, index) => (
+                  <View key={index} style={styles.stepItem}>
+                    <View style={styles.stepBullet} />
+                    <Text style={styles.stepText}>{typeof step === 'string' ? step : step.description || step.title}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
           </View>
-        </View>
+        )}
 
         {/* Final Answer */}
-        <View style={styles.finalAnswerSection}>
-          <View style={styles.finalAnswerHeader}>
-            <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-            <Text style={styles.finalAnswerTitle}>Final Answer</Text>
+        {solutionData.finalAnswer && (
+          <View style={styles.finalAnswerSection}>
+            <View style={styles.finalAnswerHeader}>
+              <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+              <Text style={styles.finalAnswerTitle}>Final Answer</Text>
+            </View>
+            <View style={styles.finalAnswerBox}>
+              <Text style={styles.finalAnswerText}>{solutionData.finalAnswer}</Text>
+            </View>
           </View>
-          <View style={styles.finalAnswerBox}>
-            <Text style={styles.finalAnswerText}>{solutionData.finalAnswer}</Text>
-          </View>
-        </View>
+        )}
 
         {/* Feedback Section */}
         <View style={styles.feedbackSection}>
@@ -428,6 +492,36 @@ const styles = StyleSheet.create({
   },
   navButtonTextDisabled: {
     color: '#9CA3AF',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+    paddingHorizontal: 20,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  bookCoverPlaceholder: {
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

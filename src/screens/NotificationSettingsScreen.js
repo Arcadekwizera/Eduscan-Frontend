@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,9 +7,12 @@ import {
   StatusBar,
   TouchableOpacity,
   Switch,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { api } from '../services/api';
 
 const NotificationSettingsScreen = ({ navigation }) => {
   const [notifications, setNotifications] = useState({
@@ -23,16 +26,70 @@ const NotificationSettingsScreen = ({ navigation }) => {
     approvedAnswers: true,
     newRank: true,
   });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    try {
+      setLoading(true);
+      const settings = await api.getSettings();
+      
+      if (settings && settings.notifications) {
+        // Merge loaded settings with defaults to ensure all keys exist
+        setNotifications(prev => ({
+          ...prev,
+          ...settings.notifications,
+        }));
+      }
+    } catch (error) {
+      console.error('Error loading notification settings:', error);
+      // Don't show error alert on load failure, just use defaults
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleBack = () => {
     navigation.goBack();
   };
 
-  const toggleNotification = (key) => {
-    setNotifications(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }));
+  const toggleNotification = async (key) => {
+    const newValue = !notifications[key];
+    const updatedNotifications = {
+      ...notifications,
+      [key]: newValue
+    };
+    
+    // Update local state immediately for better UX
+    setNotifications(updatedNotifications);
+    
+    // Save to API
+    try {
+      setSaving(true);
+      await api.updateSettings({
+        notifications: updatedNotifications
+      });
+    } catch (error) {
+      console.error('Error saving notification settings:', error);
+      
+      // Revert the change on error
+      setNotifications(prev => ({
+        ...prev,
+        [key]: !newValue
+      }));
+      
+      Alert.alert(
+        'Error',
+        'Failed to save notification settings. Please try again.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const notificationCategories = [
@@ -102,25 +159,33 @@ const NotificationSettingsScreen = ({ navigation }) => {
           We'd like to notify you about your important updates on Brainly. If you'd rather prefer to not receive those notifications, you can turn some of them off here.
         </Text>
 
-        {/* Notification Categories */}
-        <View style={styles.categoriesContainer}>
-          {notificationCategories.map((category) => (
-            <View key={category.key} style={styles.categoryItem}>
-              <View style={styles.categoryContent}>
-                <Text style={styles.categoryTitle}>{category.title}</Text>
-                <Text style={styles.categoryDescription}>{category.description}</Text>
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#6366F1" />
+            <Text style={styles.loadingText}>Loading settings...</Text>
+          </View>
+        ) : (
+          /* Notification Categories */
+          <View style={styles.categoriesContainer}>
+            {notificationCategories.map((category) => (
+              <View key={category.key} style={styles.categoryItem}>
+                <View style={styles.categoryContent}>
+                  <Text style={styles.categoryTitle}>{category.title}</Text>
+                  <Text style={styles.categoryDescription}>{category.description}</Text>
+                </View>
+                <Switch
+                  value={notifications[category.key]}
+                  onValueChange={() => toggleNotification(category.key)}
+                  trackColor={{ false: '#E5E7EB', true: '#6366F1' }}
+                  thumbColor={notifications[category.key] ? '#fff' : '#fff'}
+                  ios_backgroundColor="#E5E7EB"
+                  style={styles.toggleSwitch}
+                  disabled={saving}
+                />
               </View>
-              <Switch
-                value={notifications[category.key]}
-                onValueChange={() => toggleNotification(category.key)}
-                trackColor={{ false: '#E5E7EB', true: '#6366F1' }}
-                thumbColor={notifications[category.key] ? '#fff' : '#fff'}
-                ios_backgroundColor="#E5E7EB"
-                style={styles.toggleSwitch}
-              />
-            </View>
-          ))}
-        </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -202,6 +267,17 @@ const styles = StyleSheet.create({
   },
   toggleSwitch: {
     transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }],
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#6B7280',
   },
 });
 

@@ -6,30 +6,54 @@ import {
   StatusBar,
   TouchableOpacity,
   FlatList,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { api } from '../services/api';
 
 const BlockedUsersScreen = ({ navigation }) => {
   const [blockedUsers, setBlockedUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate loading blocked users
-    // In a real app, this would fetch from an API
-    setTimeout(() => {
-      setBlockedUsers([]); // Empty for now - showing empty state
-      setLoading(false);
-    }, 500);
+    loadBlockedUsers();
   }, []);
+
+  const loadBlockedUsers = async () => {
+    try {
+      const data = await api.getBlockedUsers();
+      
+      // Process the data to match expected format
+      const processedUsers = Array.isArray(data) ? data.map((user) => ({
+        id: user.id || user._id || user.userId || String(Date.now()),
+        name: user.name || user.username || 'Unknown User',
+        email: user.email || user.emailAddress || '',
+      })) : [];
+      
+      setBlockedUsers(processedUsers);
+    } catch (error) {
+      console.error('Error loading blocked users:', error);
+      setBlockedUsers([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleBack = () => {
     navigation.goBack();
   };
 
-  const handleUnblockUser = (userId) => {
-    // Remove user from blocked list
-    setBlockedUsers(prev => prev.filter(user => user.id !== userId));
+  const handleUnblockUser = async (userId) => {
+    try {
+      await api.unblockUser(userId);
+      // Remove user from blocked list
+      setBlockedUsers(prev => prev.filter(user => user.id !== userId));
+    } catch (error) {
+      console.error('Error unblocking user:', error);
+      // Still remove from UI on error for better UX
+      setBlockedUsers(prev => prev.filter(user => user.id !== userId));
+    }
   };
 
   const renderBlockedUser = ({ item }) => (
@@ -75,7 +99,7 @@ const BlockedUsersScreen = ({ navigation }) => {
       <View style={styles.content}>
         {loading ? (
           <View style={styles.loadingContainer}>
-            <Text style={styles.loadingText}>Loading...</Text>
+            <ActivityIndicator size="large" color="#6366F1" />
           </View>
         ) : blockedUsers.length === 0 ? (
           renderEmptyState()
@@ -126,10 +150,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  loadingText: {
-    fontSize: 16,
-    color: '#6B7280',
   },
   emptyContainer: {
     flex: 1,

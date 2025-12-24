@@ -170,22 +170,15 @@ const CameraScreen = ({ navigation }) => {
         return;
       }
 
-      // Here you would typically process the image or save it
-      // For now, we'll just show a success message
-      Alert.alert(
-        'Photo Captured Successfully!',
-        `Document type: ${selectedType.charAt(0).toUpperCase() + selectedType.slice(1)}\n\nImage has been processed and saved.`,
-        [
-          { 
-            text: 'OK', 
-            onPress: () => {
-              setShowPreview(false);
-              setCapturedImage(null);
-              navigation.goBack();
-            }
-          }
-        ]
-      );
+      // Navigate to AI Tutor with the captured image
+      setShowPreview(false);
+      
+      // Navigate to Ask tab (AI Tutor) with the image
+      // Since Ask is a direct tab component, we navigate to it and pass params
+      navigation.getParent()?.navigate('Ask', { imageUri: capturedImage });
+      
+      // Clear the captured image after navigation
+      setCapturedImage(null);
     } catch (error) {
       console.error('Error processing photo:', error);
       Alert.alert('Error', 'Failed to process photo. Please try again.');

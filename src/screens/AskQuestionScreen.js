@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,10 +8,13 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../services/api';
+import { formatAuthError } from '../utils/errorHandler';
 
 const AskQuestionScreen = ({ navigation }) => {
   const [currentStep, setCurrentStep] = useState(1);
@@ -19,6 +22,8 @@ const AskQuestionScreen = ({ navigation }) => {
   const [selectedSubject, setSelectedSubject] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('');
   const [additionalDetails, setAdditionalDetails] = useState('');
+  const [userPoints, setUserPoints] = useState(null);
+  const [isLoadingPoints, setIsLoadingPoints] = useState(true);
 
   const subjects = [
     'Mathematics', 'Biology', 'Chemistry', 'Physics', 
@@ -29,6 +34,22 @@ const AskQuestionScreen = ({ navigation }) => {
     'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 
     'Grade 10', 'Grade 11', 'Grade 12', 'College'
   ];
+
+  useEffect(() => {
+    loadUserPoints();
+  }, []);
+
+  const loadUserPoints = async () => {
+    try {
+      const profile = await api.getProfile();
+      setUserPoints(profile.points || 0);
+    } catch (error) {
+      console.error('Error loading user points:', error);
+      setUserPoints(0);
+    } finally {
+      setIsLoadingPoints(false);
+    }
+  };
 
   const handleNext = () => {
     if (currentStep === 1 && question.trim()) {
@@ -48,9 +69,12 @@ const AskQuestionScreen = ({ navigation }) => {
         additionalDetails: additionalDetails
       });
       
+      // Refresh points after posting
+      await loadUserPoints();
+      
       Alert.alert(
         'Posted!',
-        'Your question is now live',
+        'Your question is now live! (-5 points)',
         [
           {
             text: 'OK',
@@ -60,16 +84,30 @@ const AskQuestionScreen = ({ navigation }) => {
               setSelectedGrade('');
               setAdditionalDetails('');
               setCurrentStep(1);
-              navigation.navigate('Home');
+              // Navigate to Community tab to see the question
+              navigation.getParent()?.navigate('Community');
             }
           }
         ]
       );
     } catch (error) {
       console.error('submit question error:', error);
+      
+      // Extract error message from response
+      let errorMessage = 'Couldn\'t post question. Please try again.';
+      if (error.message) {
+        errorMessage = error.message;
+      } else if (error.error) {
+        errorMessage = error.error;
+      } else if (typeof error === 'string') {
+        errorMessage = error;
+      }
+      
+      errorMessage = formatAuthError({ message: errorMessage });
+      
       Alert.alert(
         'Error',
-        'Couldn\'t post question. Try again?',
+        errorMessage,
         [{ text: 'OK' }]
       );
     }
@@ -78,6 +116,14 @@ const AskQuestionScreen = ({ navigation }) => {
   const renderStep1 = () => (
     <View style={styles.stepContainer}>
       <Text style={styles.stepTitle}>What's your question?</Text>
+      {userPoints !== null && userPoints < 5 && (
+        <View style={styles.warningBanner}>
+          <Ionicons name="warning" size={20} color="#F59E0B" />
+          <Text style={styles.warningText}>
+            You need at least 5 points to ask a question. You currently have {userPoints} {userPoints === 1 ? 'point' : 'points'}. Answer questions to earn points!
+          </Text>
+        </View>
+      )}
       <TextInput
         style={styles.questionInput}
         placeholder="What's your question?"
@@ -87,6 +133,7 @@ const AskQuestionScreen = ({ navigation }) => {
         multiline
         numberOfLines={6}
         textAlignVertical="top"
+        editable={userPoints === null || userPoints >= 5}
       />
       <Text style={styles.characterCount}>{question.length}/500</Text>
       
@@ -161,27 +208,47 @@ const AskQuestionScreen = ({ navigation }) => {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#111827" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Ask Question</Text>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Ask Question</Text>
+          {!isLoadingPoints && userPoints !== null && (
+            <Text style={styles.pointsText}>
+              {userPoints} {userPoints === 1 ? 'point' : 'points'} • Need 5 to ask
+            </Text>
+          )}
+        </View>
         <TouchableOpacity 
           onPress={handleNext}
           disabled={
             (currentStep === 1 && !question.trim()) ||
-            (currentStep === 2 && (!selectedSubject || !selectedGrade))
+            (currentStep === 2 && (!selectedSubject || !selectedGrade)) ||
+            (userPoints !== null && userPoints < 5)
           }
         >
           <Text style={[
             styles.nextButton,
             ((currentStep === 1 && !question.trim()) ||
-             (currentStep === 2 && (!selectedSubject || !selectedGrade))) && styles.nextButtonDisabled
+             (currentStep === 2 && (!selectedSubject || !selectedGrade)) ||
+             (userPoints !== null && userPoints < 5)) && styles.nextButtonDisabled
           ]}>
             {currentStep === 1 ? 'Next' : 'Post'}
           </Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {currentStep === 1 ? renderStep1() : renderStep2()}
-      </ScrollView>
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        <ScrollView 
+          style={styles.content} 
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {currentStep === 1 ? renderStep1() : renderStep2()}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
@@ -201,10 +268,20 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+    marginHorizontal: 16,
+  },
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     color: '#111827',
+  },
+  pointsText: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
   },
   nextButton: {
     fontSize: 16,
@@ -214,9 +291,15 @@ const styles = StyleSheet.create({
   nextButtonDisabled: {
     color: '#9CA3AF',
   },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
   content: {
     flex: 1,
+  },
+  scrollContent: {
     paddingHorizontal: 20,
+    paddingBottom: 20,
   },
   stepContainer: {
     paddingVertical: 24,
@@ -294,6 +377,21 @@ const styles = StyleSheet.create({
   selectedOptionText: {
     color: '#fff',
     fontWeight: '600',
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    gap: 8,
+  },
+  warningText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#92400E',
+    lineHeight: 20,
   },
 });
 

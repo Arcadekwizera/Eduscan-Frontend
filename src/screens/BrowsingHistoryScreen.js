@@ -11,8 +11,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '../services/api';
 
-const BrowsingHistoryScreen = ({ navigation }) => {
+const BrowsingHistoryScreen = ({ navigation, route }) => {
+  const { userId: targetUserId } = route?.params || {};
   const [historyData, setHistoryData] = useState({
     today: [],
     last7Days: []
@@ -22,14 +24,22 @@ const BrowsingHistoryScreen = ({ navigation }) => {
 
   useEffect(() => {
     checkAuthStatus();
-  }, []);
+  }, [targetUserId]);
 
   const checkAuthStatus = async () => {
     try {
+      // If viewing another user's profile, browsing history is private
+      if (targetUserId) {
+        setIsLoggedIn(false);
+        setIsLoading(false);
+        setHistoryData({ today: [], last7Days: [] });
+        return;
+      }
+      
       const token = await AsyncStorage.getItem('authToken');
       if (token) {
         setIsLoggedIn(true);
-        loadHistoryData();
+        await loadHistoryData();
       } else {
         setIsLoggedIn(false);
         setIsLoading(false);
@@ -41,71 +51,77 @@ const BrowsingHistoryScreen = ({ navigation }) => {
     }
   };
 
-  const loadHistoryData = () => {
-    // Mock data - in a real app, this would fetch from an API
-    setHistoryData({
-      today: [
-        {
-          id: '1',
-          subject: 'Mathematics',
-          content: 'What is the greatest common factor of the expression below? -6x^2 +2x',
-          timestamp: 'Today 10:45 AM',
-          time: '10:45 AM'
-        },
-        {
-          id: '2',
-          subject: 'Business',
-          content: 'Dennis has a credit card with an APR of 10.14% and a billing',
-          timestamp: 'Today 09:15 AM',
-          time: '09:15 AM'
-        },
-        {
-          id: '3',
-          subject: 'Mathematics',
-          content: 'Number of snapdragons, x | Number of daisies, y...',
-          timestamp: 'Today 08:30 AM',
-          time: '08:30 AM'
-        },
-        {
-          id: '4',
-          subject: 'Mathematics',
-          content: 'Stephanie wanted to know if the point (3,-4) lies in the region that',
-          timestamp: 'Today 07:00 AM',
-          time: '07:00 AM'
-        },
-        {
-          id: '5',
-          subject: 'English',
-          content: 'Gilgamesh answered, "Dear friend, dear brother, I cannot kill Humbaba"',
-          timestamp: 'Today 06:10 AM',
-          time: '06:10 AM'
-        }
-      ],
-      last7Days: [
-        {
-          id: '6',
-          subject: 'Mathematics',
-          content: 'In triangle PQR, point C is the centroid. If PC = 9, then find the',
-          timestamp: 'Yesterday 04:00 PM',
-          time: 'Yesterday 04:00 PM'
-        },
-        {
-          id: '7',
-          subject: 'Physics',
-          content: 'Explain the principles of quantum entanglement and its potential',
-          timestamp: '3 days ago',
-          time: '3 days ago'
-        },
-        {
-          id: '8',
-          subject: 'Biology',
-          content: 'Describe the process of photosynthesis and its importance to',
-          timestamp: '5 days ago',
-          time: '5 days ago'
-        }
-      ]
+  const loadHistoryData = async () => {
+    try {
+      const data = await api.getBrowsingHistory();
+      
+      // Process the data to group by today and last 7 days
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      
+      const todayItems = [];
+      const last7DaysItems = [];
+      
+      if (Array.isArray(data)) {
+        data.forEach((item) => {
+          const itemDate = new Date(item.createdAt || item.timestamp || item.date);
+          const daysDiff = Math.floor((now - itemDate) / (1000 * 60 * 60 * 24));
+          
+          const formattedItem = {
+            id: item.id || item._id || String(Date.now()),
+            subject: item.subject || item.category || 'General',
+            content: item.content || item.title || item.question || item.description || '',
+            timestamp: formatTimestamp(itemDate),
+            time: formatTime(itemDate)
+          };
+          
+          if (itemDate >= today) {
+            todayItems.push(formattedItem);
+          } else if (daysDiff <= 7) {
+            last7DaysItems.push(formattedItem);
+          }
+        });
+      }
+      
+      setHistoryData({
+        today: todayItems,
+        last7Days: last7DaysItems
+      });
+    } catch (error) {
+      console.error('Error loading browsing history:', error);
+      // Set empty data on error
+      setHistoryData({
+        today: [],
+        last7Days: []
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const formatTimestamp = (date) => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const itemDate = new Date(date);
+    const daysDiff = Math.floor((now - itemDate) / (1000 * 60 * 60 * 24));
+    
+    if (itemDate >= today) {
+      return `Today ${formatTime(date)}`;
+    } else if (daysDiff === 1) {
+      return `Yesterday ${formatTime(date)}`;
+    } else if (daysDiff <= 7) {
+      return `${daysDiff} days ago`;
+    } else {
+      return itemDate.toLocaleDateString();
+    }
+  };
+
+  const formatTime = (date) => {
+    return new Date(date).toLocaleTimeString('en-US', { 
+      hour: 'numeric', 
+      minute: '2-digit',
+      hour12: true 
     });
-    setIsLoading(false);
   };
 
   const handleBack = () => {
@@ -131,12 +147,10 @@ const BrowsingHistoryScreen = ({ navigation }) => {
 
   const handleHistoryItemPress = (item) => {
     // Navigate to the specific question or content
-    console.log('History item pressed:', item);
   };
 
   const handleMoreOptions = (item) => {
     // Show options menu (delete, share, etc.)
-    console.log('More options for:', item);
   };
 
   const getSubjectColor = (subject) => {
@@ -237,7 +251,19 @@ const BrowsingHistoryScreen = ({ navigation }) => {
           <Text style={styles.headerTitle}>Browsing history</Text>
           <View style={styles.headerSpacer} />
         </View>
-        {renderLoginPrompt()}
+        {targetUserId ? (
+          <View style={styles.loginPromptContainer}>
+            <View style={styles.loginPromptCard}>
+              <Ionicons name="lock-closed" size={48} color="#6B7280" />
+              <Text style={styles.loginPromptTitle}>Private</Text>
+              <Text style={styles.loginPromptText}>
+                Browsing history is private and cannot be viewed by other users.
+              </Text>
+            </View>
+          </View>
+        ) : (
+          renderLoginPrompt()
+        )}
       </SafeAreaView>
     );
   }

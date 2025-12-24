@@ -8,10 +8,13 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../services/api';
+import { formatAuthError } from '../utils/errorHandler';
 
 const AnswerScreen = ({ navigation, route }) => {
   const { question } = route.params || {};
@@ -34,20 +37,18 @@ const AnswerScreen = ({ navigation, route }) => {
         explanation: explanation
       });
       
-      Alert.alert(
-        'Done!',
-        'Answer posted',
-        [
-          {
-            text: 'OK',
-            onPress: () => navigation.goBack()
-          }
-        ]
-      );
+      // Navigate back to question detail immediately to show updated data
+      if (question?.id) {
+        navigation.navigate('QuestionDetail', { questionId: question.id });
+      } else {
+        navigation.goBack();
+      }
     } catch (error) {
       console.error('submit answer error:', error);
+      const errorMsg = formatAuthError(error) || 'Failed to submit answer. Please try again.';
       Alert.alert(
         'Error',
+        errorMsg,
         'Couldn\'t post answer. Try again?',
         [{ text: 'OK' }]
       );
@@ -55,7 +56,7 @@ const AnswerScreen = ({ navigation, route }) => {
   };
 
   const handleFormattingAction = (action) => {
-    console.log('formatting:', action);
+    // Formatting action handler
   };
 
   return (
@@ -71,46 +72,56 @@ const AnswerScreen = ({ navigation, route }) => {
         <View style={styles.headerSpacer} />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Question Card */}
-        <View style={styles.questionCard}>
-          <Text style={styles.questionLabel}>Question:</Text>
-          <Text style={styles.questionText}>
-            {question?.title || 'What is the greatest common factor of the expression below?'}
-          </Text>
-          <Text style={styles.questionExpression}>
-            {question?.content || '-6x² + 2x - 4'}
-          </Text>
-        </View>
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        <ScrollView 
+          style={styles.content} 
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
+        >
+          {/* Question Card */}
+          <View style={styles.questionCard}>
+            <Text style={styles.questionLabel}>Question:</Text>
+            <Text style={styles.questionText}>
+              {question?.title || 'What is the greatest common factor of the expression below?'}
+            </Text>
+            <Text style={styles.questionExpression}>
+              {question?.content || '-6x² + 2x - 4'}
+            </Text>
+          </View>
 
-        {/* Answer Input Card */}
-        <View style={styles.answerCard}>
-          <Text style={styles.inputLabel}>Answer:</Text>
-          <TextInput
-            style={styles.answerInput}
-            placeholder="Enter your answer here..."
-            placeholderTextColor="#9CA3AF"
-            value={answer}
-            onChangeText={setAnswer}
-            multiline
-            textAlignVertical="top"
-          />
-          
-          <Text style={styles.inputLabel}>Step-by-step explanation:</Text>
-          <TextInput
-            style={styles.explanationInput}
-            placeholder="Provide a detailed explanation of your solution..."
-            placeholderTextColor="#9CA3AF"
-            value={explanation}
-            onChangeText={setExplanation}
-            multiline
-            textAlignVertical="top"
-          />
-        </View>
-      </ScrollView>
+          {/* Answer Input Card */}
+          <View style={styles.answerCard}>
+            <Text style={styles.inputLabel}>Answer:</Text>
+            <TextInput
+              style={styles.answerInput}
+              placeholder="Enter your answer here..."
+              placeholderTextColor="#9CA3AF"
+              value={answer}
+              onChangeText={setAnswer}
+              multiline
+              textAlignVertical="top"
+            />
+            
+            <Text style={styles.inputLabel}>Step-by-step explanation:</Text>
+            <TextInput
+              style={styles.explanationInput}
+              placeholder="Provide a detailed explanation of your solution..."
+              placeholderTextColor="#9CA3AF"
+              value={explanation}
+              onChangeText={setExplanation}
+              multiline
+              textAlignVertical="top"
+            />
+          </View>
+        </ScrollView>
 
-      {/* Bottom Toolbar */}
-      <View style={styles.toolbar}>
+        {/* Bottom Toolbar */}
+        <View style={styles.toolbar}>
         <View style={styles.formattingButtons}>
           <TouchableOpacity 
             style={styles.formatButton}
@@ -158,14 +169,15 @@ const AnswerScreen = ({ navigation, route }) => {
             style={styles.formatButton}
             onPress={() => handleFormattingAction('number')}
           >
-            <Ionicons name="list-numbered" size={16} color="#6B7280" />
+            <Ionicons name="list" size={16} color="#6B7280" />
           </TouchableOpacity>
         </View>
         
-        <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
-          <Ionicons name="send" size={20} color="#fff" />
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
+            <Ionicons name="send" size={20} color="#fff" />
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
@@ -174,6 +186,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F3F4F6',
+  },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 100, // Add padding to prevent content from being hidden behind toolbar
   },
   header: {
     flexDirection: 'row',
@@ -279,15 +297,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 12,
     backgroundColor: '#fff',
     borderTopWidth: 1,
     borderTopColor: '#E5E7EB',
+    minHeight: 60,
   },
   formattingButtons: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
+    marginRight: 12,
   },
   formatButton: {
     width: 32,
@@ -319,6 +340,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 4,
+    flexShrink: 0, // Prevent button from shrinking
   },
 });
 
